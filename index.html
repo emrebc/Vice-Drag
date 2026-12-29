@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#06091b" />
+    <title>VICE DRAG • Gece Sürüşü</title>
+    <meta name="description" content="15 otomobilden birini seç, sahil yolunda trafiğin arasından geç ve en iyi skorunu yakala." />
+    <meta property="og:title" content="Vice Drag • Gece Sürüşü" />
+    <meta property="og:description" content="Beş şeritli sahil yolunda makas at, seri yap ve nitroyu doldur." />
+    <meta property="og:image" content="https://vicedrag.emrebc.com/bay.webp" />
+    <meta property="og:url" content="https://vicedrag.emrebc.com/" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./icon.svg" />
+    <link rel="preload" href="./bay.webp" as="image" />
+  </head>
+  <body data-screen="boot">
+    <canvas id="scene"></canvas>
+    <main id="home" class="page">
+      <div class="cover"></div>
+      <div class="titleGroup">
+        <div class="location"><i></i><span>VICE BAY</span><b>×</b> FLORIDA</div>
+        <h1 aria-label="Vice Drag"><span>VICE</span><span>DRAG</span></h1>
+        <nav>
+          <button class="primary" data-action="garage">
+            <svg data-i="flag"></svg><strong>OYNA</strong><span class="chevrons">❯❯</span>
+          </button>
+          <button data-action="options"><svg data-i="settings"></svg>AYARLAR</button>
+          <button data-action="help"><svg data-i="pad"></svg>NASIL OYNANIR?</button>
+        </nav>
+      </div>
+      <div id="record">
+        <svg data-i="cup"></svg>
+        <div>EN İYİ SKOR<strong id="best">0</strong></div>
+      </div>
+      <div class="track">
+        <span class="eq"><i></i><i></i><i></i><i></i><i></i></span>
+        <div><span id="nowPlaying">VICE FM</span><small>VICE FM &nbsp; / &nbsp; 98.6</small></div>
+      </div>
+    </main>
+    <div id="garage" class="page">
+      <div class="scrim"></div>
+      <header>
+        <button class="circle" data-action="home" title="Ana menü"><svg data-i="back"></svg></button
+        ><strong>GARAJ</strong><small id="carIndex"></small>
+      </header>
+      <div id="spin"></div>
+      <div id="spec">
+        <div id="brand"></div>
+        <h2 id="name"></h2>
+        <div id="engine"></div>
+        <div id="data"></div>
+      </div>
+      <section id="customize" aria-label="Kişiselleştirme">
+        <div class="finishTitle">GÖVDE RENGİ <span id="paintName"></span></div>
+        <div id="paintOptions" role="group" aria-label="Gövde rengi"></div>
+        <div id="neonLine">
+          <span>ALT NEON</span>
+          <div id="neonOptions" role="group" aria-label="Araç altı neon"></div>
+        </div>
+      </section>
+      <div id="change">
+        <button data-action="prev" aria-label="Önceki araç"><svg data-i="left"></svg></button>
+        <div id="dots" role="group" aria-label="Araçlar"></div>
+        <button data-action="next" aria-label="Sonraki araç"><svg data-i="right"></svg></button>
+      </div>
+      <button class="primary" id="go" data-action="start">
+        <svg data-i="flag"></svg><strong>GAZLA</strong><span class="chevrons">❯❯</span>
+      </button>
+    </div>
+    <div id="load" class="page">
+      <div class="cover"></div>
+      <div class="loadInfo">
+        <div class="location"><i></i>VICE BAY &nbsp; / &nbsp; I-95</div>
+        <h2 class="bootTitle">VICE <em>DRAG</em></h2>
+        <h2 class="routeTitle">OCEAN DRIVE</h2>
+        <p id="hint">
+          Şerit değiştirirken bir aracı yakından geç. Dört saniye içinde diğer taraftan geçerek seriyi sürdür.
+        </p>
+      </div>
+      <div class="progress" role="status" aria-live="polite">
+        <div><span id="step">Garaj hazırlanıyor</span><b id="percent">0%</b></div>
+        <div class="line"><i></i></div>
+      </div>
+    </div>
+    <div id="hud" class="page">
+      <canvas id="nitro" width="960" height="540" hidden aria-hidden="true"></canvas>
+      <div id="count"></div>
+      <div id="opening">
+        <div class="filmTitle">
+          <div><i></i> OCEAN DRIVE &nbsp; / &nbsp; 02:17</div>
+          <strong id="billing"></strong>
+        </div>
+        <button data-action="skip">ATLA <svg data-i="right"></svg></button>
+      </div>
+      <div id="points">
+        <div class="bank"><span id="score">0</span><i class="rep">R</i></div>
+        <div id="chain">
+          <div id="status">
+            <strong></strong
+            ><svg viewBox="0 0 24 24"><path d="M4 18a10 10 0 1 1 16 0M6 12h2m4-6v2m6 4h-2M12 14l4-5" /></svg>
+          </div>
+          <div id="multiplier">
+            <svg viewBox="0 0 48 12">
+              <path d="M6 9Q24 -1 42 9" stroke="#fff4" />
+              <path id="timer" d="M6 9Q24 -1 42 9" pathLength="100" stroke-dasharray="100" /></svg
+            ><b id="combo">1X</b>
+          </div>
+          <div id="earned"><span>0</span><i class="rep">R</i></div>
+        </div>
+        <div id="toast"><b></b><strong></strong></div>
+      </div>
+      <div id="session">
+        <div class="objective">
+          <strong id="district"></strong><span>Seriyi bozmadan makas at!</span><i>!</i>
+        </div>
+        <div class="runTitle">SONSUZ YARIŞ</div>
+        <div class="clock">
+          <time id="elapsed">00:00.00</time
+          ><svg viewBox="0 0 24 24">
+            <circle cx="12" cy="14" r="8" />
+            <path d="M10 2h4m-2 1v3m6 2 2-2m-8 8 3-4" />
+          </svg>
+        </div>
+        <div id="distance"><span></span></div>
+        <div class="health">CAN <b id="hp">3/3</b></div>
+      </div>
+      <div id="meter">
+        <canvas width="960" height="630" id="dial"></canvas>
+        <div class="telemetry">
+          Vites <span id="gear"></span> · Hız <strong id="speed"></strong> km/h · Nitro
+          <span id="reserve"></span>
+        </div>
+      </div>
+      <button class="circle" title="Duraklat" data-action="pause"><svg data-i="pause"></svg></button>
+      <button class="circle" data-action="camera" title="Kamerayı değiştir" aria-label="Kamerayı değiştir">
+        <svg data-i="camera"></svg>
+      </button>
+      <div id="touch">
+        <button data-drive="left" aria-label="Sola dön"><svg data-i="left"></svg></button
+        ><button data-drive="right" aria-label="Sağa dön"><svg data-i="right"></svg></button
+        ><button data-drive="boost" aria-label="Nitro"><svg data-i="bolt"></svg></button
+        ><button data-drive="brake">FREN</button><button data-drive="gas">GAZ</button>
+      </div>
+      <div id="flash"></div>
+    </div>
+    <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+      <div class="dialog"><div id="panel"></div></div>
+    </div>
+    <div class="utility">
+      <button class="circle" data-action="sound" aria-label="Ses"><svg data-i="sound"></svg></button
+      ><button class="circle" data-action="fullscreen" aria-label="Tam ekran">
+        <svg data-i="full"></svg>
+      </button>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

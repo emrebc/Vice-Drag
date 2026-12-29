@@ -1,0 +1,7 @@
+.local/
+docs/
+shots/
+dist/
+node_modules/
+Vice-Drag-macOS.zip
+public/engine/

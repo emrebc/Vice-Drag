@@ -1,0 +1,190 @@
+{
+  "version": "0.1.0-alpha.12",
+  "assets": {
+    "r34.glb": {
+      "file": "r34.rsbin",
+      "size": 8011005,
+      "sha256": "75e95daba54687c3caba4eeeb63226e27315c767c71523906d83c11343904fa1"
+    },
+    "r35.glb": {
+      "file": "r35.rsbin",
+      "size": 8438244,
+      "sha256": "659684d054eeb488250cf47327ac68a1c2da8d2d6edb9c2ddaf5b2cc98df7bad"
+    },
+    "supra.glb": {
+      "file": "supra.rsbin",
+      "size": 9623775,
+      "sha256": "832bf750e5195d58210ed64002eb62a35666687486c689485931f6c1e3544105"
+    },
+    "m3gtr.glb": {
+      "file": "m3gtr.rsbin",
+      "size": 7283792,
+      "sha256": "9b1a45f201045113dadaf5d446b0d362d89c5ddab35f40d95894e5100a6f7a95"
+    },
+    "350z.glb": {
+      "file": "350z.rsbin",
+      "size": 7758254,
+      "sha256": "138752ea6c66c263a6072ea5164f5fe459081576a531141aff75a243b1a23fad"
+    },
+    "mercedes.glb": {
+      "file": "mercedes.rsbin",
+      "size": 7281694,
+      "sha256": "fb87e19661ae45f4d653f60a482015bfb5177f7453604a642da0d8c765072a44"
+    },
+    "bmw.glb": {
+      "file": "bmw.rsbin",
+      "size": 8345697,
+      "sha256": "ca442f89bb438ad83221d17ebbd3f216b7f5c2bdb1a19e62ab62dcf1659fd6ae"
+    },
+    "scirocco.glb": {
+      "file": "scirocco.rsbin",
+      "size": 4355637,
+      "sha256": "e47a6d1069ed95b2020ba858a5c297d25422e973f7c7f04a55cc410247037cd9"
+    },
+    "ferrari.glb": {
+      "file": "ferrari.rsbin",
+      "size": 6201335,
+      "sha256": "3660d020aa39f87567cdc257b2bc487e94ad51abcc35df172413603e72ed02a7"
+    },
+    "aventador.glb": {
+      "file": "aventador.rsbin",
+      "size": 5728176,
+      "sha256": "14fa9b9d344fe25b2dd8b4804697809144cad603c20235e8db19880ad1c37bbe"
+    },
+    "porsche.glb": {
+      "file": "porsche.rsbin",
+      "size": 6731417,
+      "sha256": "fb104cfa9662c3937790852f68c1dec273876f589ad5ca1d4f6ad33754d6bfa3"
+    },
+    "juniper.glb": {
+      "file": "juniper.rsbin",
+      "size": 5358704,
+      "sha256": "e2bdf9146b0f92f2b0b99f64146d990771a3f9cee81f857e83c145b417a2eee5"
+    },
+    "civic.glb": {
+      "file": "civic.rsbin",
+      "size": 2418032,
+      "sha256": "ef3ec5f721b577abfa999d559719c4bd10f5fa74b8f1ecc1ddbf473942bf89a4"
+    },
+    "tucson.glb": {
+      "file": "tucson.rsbin",
+      "size": 1672506,
+      "sha256": "cdd0c8e6b63a48390849baee83fdc86f4c3bc5a1b77b3edd4c86deb3afa84514"
+    },
+    "octavia.glb": {
+      "file": "octavia.rsbin",
+      "size": 1924237,
+      "sha256": "d75a752876efe6624fc1412432f6f66265ddbbc16584276b1b8191d077b9ff91"
+    },
+    "astra.glb": {
+      "file": "astra.rsbin",
+      "size": 1574284,
+      "sha256": "d38cae2edd64e565cd72610178f2bea4db43838490166d301682775b1e6af6cd"
+    },
+    "civic-far.glb": {
+      "file": "civic-far.rsbin",
+      "size": 780527,
+      "sha256": "fa677ed984df4907b1700c979116d2f33077437686fcecf5791db33ac6198b2b"
+    },
+    "tucson-far.glb": {
+      "file": "tucson-far.rsbin",
+      "size": 728679,
+      "sha256": "53299b37f80701d1267e000808e13fd5ae9dc8a64841dbe338391d54c488cf1d"
+    },
+    "octavia-far.glb": {
+      "file": "octavia-far.rsbin",
+      "size": 766123,
+      "sha256": "19729376ed6b7603d0c70c528b793bf2a7333fb00ee53b8166c36a092989d9e5"
+    },
+    "astra-far.glb": {
+      "file": "astra-far.rsbin",
+      "size": 803316,
+      "sha256": "ddcfac0e591333a165233367bf37190cb08dce304a8bd8258663d43142f5376b"
+    },
+    "sprinter.glb": {
+      "file": "sprinter.rsbin",
+      "size": 4269711,
+      "sha256": "4ad382b49aa72c970082cb690e8e7817a4276c6eb2855ea90c0a8eb8ddc959ca"
+    },
+    "scania.glb": {
+      "file": "scania.rsbin",
+      "size": 12342440,
+      "sha256": "7a29230f4d908471766e2a26bda49d794779445189faa86fad528048c162f1f0"
+    },
+    "sprinter-far.glb": {
+      "file": "sprinter-far.rsbin",
+      "size": 926111,
+      "sha256": "530dd8e6c7ae93d680978ada6dcff3ff569fe6e6f2c95b2bc844ee2f27f8b325"
+    },
+    "scania-far.glb": {
+      "file": "scania-far.rsbin",
+      "size": 6233629,
+      "sha256": "40044aa9e6d3cc7aa70a0125345682e5034b2b2b26c2510e6a980909db6cd9d1"
+    },
+    "hellcat.glb": {
+      "file": "hellcat.rsbin",
+      "size": 9642191,
+      "sha256": "a312de21734845bd67d091ebe8ed0c2f28f1ec9e32207b3507ff6abfd1d58ae3"
+    },
+    "taxi.glb": {
+      "file": "taxi.rsbin",
+      "size": 6003746,
+      "sha256": "0bfcb37592387905fb8dcb0006a3eacddb4f1824c25a8d51c46ae47d9e2acd96"
+    },
+    "ranger.glb": {
+      "file": "ranger.rsbin",
+      "size": 6302819,
+      "sha256": "44d886d69d1d4ecbb7be81decb1a036d36469d974dee3fc6f11453da442f7df8"
+    },
+    "golf.glb": {
+      "file": "golf.rsbin",
+      "size": 4618153,
+      "sha256": "4544c9ac81cbdb40b866a7b5a179af1af71922f0efe3a6a618f9a396e96b26e9"
+    },
+    "q7.glb": {
+      "file": "q7.rsbin",
+      "size": 1949968,
+      "sha256": "dbe65abe0929889339602a8d0285c976dc4775a9d1a24473330259a9a1b05e28"
+    },
+    "cx5.glb": {
+      "file": "cx5.rsbin",
+      "size": 4162629,
+      "sha256": "8bc403e209fcf7f3197fcbac8d92d11683003160fa1169bffc662cbe2e13411f"
+    },
+    "taxi-far.glb": {
+      "file": "taxi-far.rsbin",
+      "size": 4972786,
+      "sha256": "f73fb8bfd57adbdd1df16ca5a8039d33c8802d59e18be28d15609085b206a839"
+    },
+    "ranger-far.glb": {
+      "file": "ranger-far.rsbin",
+      "size": 887380,
+      "sha256": "232a6e3e1dec65946b28b5225f5719a7eae1f54e5ced9f1d4f55471beff83504"
+    },
+    "golf-far.glb": {
+      "file": "golf-far.rsbin",
+      "size": 757725,
+      "sha256": "51999787b90736369b2bfe997ad19ccc3cb79691e6a9d9960797de5304c6eb84"
+    },
+    "q7-far.glb": {
+      "file": "q7-far.rsbin",
+      "size": 813287,
+      "sha256": "5ed86c9b49c6fe93a6479a2f8609fbd4200e55a8e36c34e8238455cdfcda50be"
+    },
+    "cx5-far.glb": {
+      "file": "cx5-far.rsbin",
+      "size": 697192,
+      "sha256": "e6311f55a277f0f5abf6f3766f5968cbd34a4a5a84d2163d5c785725913e6201"
+    },
+    "sultan.glb": {
+      "file": "sultan.rsbin",
+      "size": 6042591,
+      "sha256": "fee208ceeb2954e87c6d0172564683dee24ee1da27bdc80b91a16b10bc0f6b7b"
+    },
+    "cheetah.glb": {
+      "file": "cheetah.rsbin",
+      "size": 6357998,
+      "sha256": "3ad12bf5fb2b35a83c0375ae3395ac9fe6fca65feb739c1ce108ff659e436420"
+    }
+  }
+}

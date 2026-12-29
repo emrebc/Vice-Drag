@@ -1,0 +1,170 @@
+VICE DRAG · Vehicle credits
+
+Original model creators retain their rights. The listed Creative Commons license
+applies only to the corresponding credited models. The user-supplied Cheetah is excluded. Keep these credits and links
+when redistributing. Manufacturer names and marks belong to their respective
+owners. No manufacturer or original artist endorses this game.
+
+CC BY 4.0      https://creativecommons.org/licenses/by/4.0/
+CC BY-NC 4.0   https://creativecommons.org/licenses/by-nc/4.0/
+The Tesla Model Y (juniper.glb) is for noncommercial use only.
+Tesla Model Y yalnızca ticari olmayan kullanıma açıktır.
+
+Vice Drag changes to all cars include mesh grouping and optimization, coordinate
+and ground alignment, replacement PBR materials, lens lighting, new number
+plates, glTF export and animated wheel joints, four per vehicle or six on the Scania. Additional edits and earlier adaptations follow.
+Archive paths refer to AI2's Objaverse dataset.
+https://huggingface.co/datasets/allenai/objaverse
+
+SIX ADDITIONAL PLAYER VEHICLES
+
+r34.glb — GTR-r34 by Arjun.JS (@ARjun.JS) · CC BY 4.0
+https://sketchfab.com/3d-models/gtr-r34-f040d64eefbb41fc9766aef2fd1f0f0a
+glbs/000-014/f040d64eefbb41fc9766aef2fd1f0f0a.glb
+Straightened the front axle using the rear wheels and adapted the tailpipes.
+
+r35.glb — Nissan GTR Nismo by JandroS · CC BY 4.0
+https://sketchfab.com/3d-models/nissan-gtr-nismo-3b9783a52c754dbba6f7e08bb27c89a3
+glbs/000-148/3b9783a52c754dbba6f7e08bb27c89a3.glb
+Replaced the wing and added custom swan-neck supports, splitter, diffuser,
+sills, vents, lower lamps, exhaust tips and red trim.
+
+supra.glb — Toyota Supra Mk4 by ironknight130302 · CC BY 4.0
+https://sketchfab.com/3d-models/toyota-supra-mk4-7bb418cfb0b0415d9088bbe0e1599335
+glbs/000-053/7bb418cfb0b0415d9088bbe0e1599335.glb
+Separated front and rear optics and created rear lamp rings.
+
+m3gtr.glb — BMW M3 E46 by MMC Works (@mmcworks) · CC BY 4.0
+https://sketchfab.com/3d-models/bmw-m3-e46-f1b00ff37d504629b10031da32bc7497
+glbs/000-119/f1b00ff37d504629b10031da32bc7497.glb
+GTR-inspired conversion of the E46 with a new rear wing, hood vents,
+sideskirts, diffuser, splitter and four exhaust tips.
+
+350z.glb — Nissan 350z tuned by SDC PERFORMANCE™ (@Lambo_SC04) · CC BY 4.0
+https://sketchfab.com/3d-models/nissan-350z-tuned-cb58159c4e3f430aa34cd2757b577110
+glbs/000-136/cb58159c4e3f430aa34cd2757b577110.glb
+Rebuilt the front wheels from the rear axle and corrected wheel alignment.
+
+hellcat.glb — Dodge Challenger SRT Hellcat 2015 by preslav.petkov0606 · CC BY 4.0
+https://sketchfab.com/3d-models/dodge-challenger-srt-hellcat-2015-94208b77d32a4934afd88f52615fd4b8
+glbs/000-113/94208b77d32a4934afd88f52615fd4b8.glb
+Optimised brake assemblies, grille and engine bay, separated running lights, fitted custom optics and animated the four wheels.
+
+SEVEN PLAYER VEHICLES ADAPTED FROM KARASU CAR GAME
+Karasu prepared scale, materials, lighting, mesh optimization, compression
+and wheel groups for real-time rendering before our changes.
+
+mercedes.glb — Mercedes C63 Coupe (1) by tdh082 · CC BY 4.0
+https://sketchfab.com/3d-models/mercedes-c63-coupe-1-0f8fa48d3d4b4387a81c86240d271b16
+glbs/000-065/0f8fa48d3d4b4387a81c86240d271b16.glb
+Karasu adjusted scale, groups, materials and lighting.
+
+bmw.glb — BMW M3 Sedan topaz blue car by stefrolland · CC BY 4.0
+https://sketchfab.com/3d-models/bmw-m3-sedan-topaz-blue-car-981462d1149b48628fc3d8d993a3f959
+glbs/000-122/981462d1149b48628fc3d8d993a3f959.glb
+Karasu adapted paint and plates.
+
+scirocco.glb — VW Scirocco by marioSF · CC BY 4.0
+https://sketchfab.com/3d-models/vw-scirocco-9e7ea3e076e844c88c16092440413765
+glbs/000-072/9e7ea3e076e844c88c16092440413765.glb
+Karasu adapted the brakes and wheel groups.
+
+ferrari.glb — Ferrari LaFerrari by IZZ08 (@faizmikey333) · CC BY 4.0
+https://sketchfab.com/3d-models/57aade4768164a45a58ee955e1d3ba52
+glbs/000-039/57aade4768164a45a58ee955e1d3ba52.glb
+Karasu used projected rear emblems on the hood, wheels and fenders.
+Ferrari marks belong to Ferrari S.p.A. Original metadata archived at
+https://huggingface.co/datasets/allenai/objaverse/blob/main/metadata/000-039.json.gz
+
+aventador.glb — Lamborghini Aventador LP700 by David_Holiday · CC BY 4.0
+https://sketchfab.com/3d-models/lamborghini-aventador-lp700-67796ac0bfa54c5cbe34dffc9847264d
+glbs/000-134/67796ac0bfa54c5cbe34dffc9847264d.glb
+Karasu adapted the brakes and wheel groups.
+
+porsche.glb — Porsche 911 C4S 2020 Aerokit by JK3Dstudios (@JK3Dstudio) · CC BY 4.0
+https://sketchfab.com/3d-models/porsche-911-c4s-2020-aerokit-ee69c474a1cc4085944cde4cb7ae87db
+glbs/000-019/ee69c474a1cc4085944cde4cb7ae87db.glb
+Karasu replaced the wing with a panel derived from the rear deck and
+adapted the bumper trim, supports and centre brake light.
+
+juniper.glb — 2025 Tesla Model Y by BloxBloger · CC BY-NC 4.0
+https://sketchfab.com/3d-models/2025-tesla-model-y-619601e7800d418da5922c4fa7833f74
+Noncommercial use only. Tesla Studio by aditano converted the OBJ to GLB,
+assigned materials and scaled it to metres.
+https://github.com/aditano/tesla-studio/blob/main/public/models/juniper/CREDITS.md
+Karasu added the cabin, controls, glass, lights and plates, simplified
+the running gear and adjusted the axle alignment.
+
+FOUR TRAFFIC VEHICLES ADAPTED FROM KARASU CAR GAME
+Each corresponding -far.glb is a static, simplified version of the same model
+with the same author, source and license. Tucson has new front lamp covers.
+Karasu adapted size and orientation, created near and distant meshes, updated
+materials, added plates and taillights, and compressed a common fleet.glb.
+Vice Drag uses the near version of each car in an independent GLB.
+
+civic.glb — Honda civic by Aldios · CC BY 4.0
+https://sketchfab.com/3d-models/honda-civic-ff844e296f214e709c0d0691d031c68b
+glbs/000-093/ff844e296f214e709c0d0691d031c68b.glb
+Front wheel assemblies adapted from rear wheels by Karasu.
+
+tucson.glb — 2015 Hyundai Tucson by razor24 · CC BY 4.0
+https://sketchfab.com/3d-models/2015-hyundai-tucson-7674a3bd168a451daf73fc0a33d39589
+glbs/000-037/7674a3bd168a451daf73fc0a33d39589.glb
+
+octavia.glb — Skoda Octavia RS by vershinin.nvkz · CC BY 4.0
+https://sketchfab.com/3d-models/skoda-octavia-rs-852ea89f86e647998b11b7eb9cac6f8a
+glbs/000-090/852ea89f86e647998b11b7eb9cac6f8a.glb
+Karasu selected one body and wheel variant and mirrored the rims.
+
+astra.glb — OPEL Astra GTC 2012 by Comrade1280 (@comrade1280) · CC BY 4.0
+https://sketchfab.com/3d-models/opel-astra-gtc-2012-d76ad5a0495443eda24a9052565ef9a8
+glbs/000-143/d76ad5a0495443eda24a9052565ef9a8.glb
+Front wheel assemblies adapted from rear wheels by Karasu.
+
+SEVEN ADDITIONAL TRAFFIC VEHICLES
+The -far.glb derivatives and packed engine files share the same author and license as the respective original.
+
+sprinter.glb — 2013 Mercedes-Benz Splinter Passenger van by nekkantisrikar2007 · CC BY 4.0
+https://sketchfab.com/3d-models/2013-mercedes-benz-splinter-passenger-van-ae025c380da7453a8912bec06d3557bb
+glbs/000-107/ae025c380da7453a8912bec06d3557bb.glb
+Rebuilt the wheel assemblies, fitted separate lamps, paint and glazing.
+
+scania.glb — Scania Truck by AneeshVenkatachalam · CC BY 4.0
+https://sketchfab.com/3d-models/scania-truck-36c1afefee604a88ae8b8cd7ca2a7c09
+glbs/000-092/36c1afefee604a88ae8b8cd7ca2a7c09.glb
+Reworked the two body atlases, simplified the chassis and cab, fitted light units, rigged the three axles and dual rear wheels.
+
+taxi.glb — 2001 Crown Victoria Taxi Game Prop by 8sianDude · CC BY 4.0
+https://sketchfab.com/3d-models/2001-crown-victoria-taxi-game-prop-2429a825ff1646568e8e6e1453f9c501
+glbs/000-006/2429a825ff1646568e8e6e1453f9c501.glb
+Preserved original cab markings, illuminated roof-sign material, refitted headlamps and tail lenses.
+
+ranger.glb — Ford ranger raptor by haraldina · CC BY 4.0
+https://sketchfab.com/3d-models/ford-ranger-raptor-fffd6f07668a467095718c5e062348e2
+glbs/000-139/fffd6f07668a467095718c5e062348e2.glb
+Simplified the wheel and projector assemblies, separated lamp lenses and front optics.
+
+golf.glb — Volkswagen+ Golf+(2017)(3ds)(1) by ArnaudGaidon · CC BY 4.0
+https://sketchfab.com/3d-models/volkswagen-golf20173ds1-0fcad8513cc248008fbd6c19d12ebb1f
+glbs/000-077/0fcad8513cc248008fbd6c19d12ebb1f.glb
+Aligned wheels, revised material groups and fitted the running and brake lights.
+
+q7.glb — 2015 Audi Q7 by razor24 · CC BY 4.0
+https://sketchfab.com/3d-models/2015-audi-q7-65917c52e0b24f1289126128600ed7aa
+glbs/000-099/65917c52e0b24f1289126128600ed7aa.glb
+Separated glazing, brake lights, headlights and refinished trim.
+
+cx5.glb — Mazda CX-5 by tnnv · CC BY 4.0
+https://sketchfab.com/3d-models/mazda-cx-5-0ca0354c7b2a41bbb84c835ff046e8e5
+glbs/000-030/0ca0354c7b2a41bbb84c835ff046e8e5.glb
+Separated rims and chrome details. Rebuilt light textures and glass.
+
+sultan.glb — Mitsubishi Lancer Evolution IX by Benit Kibabu · CC BY 4.0
+https://sketchfab.com/3d-models/mitsubishi-lancer-evolution-ix-ee88ad9414884bdabaf0658943ac339b
+glbs/000-014/ee88ad9414884bdabaf0658943ac339b.glb
+Adapted for Vice Drag with widened arches, revised aero, new forged wheels, twin outlets, bespoke optics, paint, badges, registration and wheel animation.
+https://creativecommons.org/licenses/by/4.0/
+
+cheetah.glb — Grotti Cheetah ’95, user-supplied vehicle model
+vehicles_0248_cheetah2_mid.glb · Private local project. No redistribution license supplied.
+Custom wheels, fitted optics, materials, exhaust, registration and animated rig by Vice Drag.

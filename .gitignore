@@ -1,0 +1,12 @@
+.local/
+node_modules/
+public/engine/
+dist/
+.DS_Store
+Vice-Drag-macOS.zip
+.vercel/
+.env
+.env.*
+docs/
+shots/
+*.log
