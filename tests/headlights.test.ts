@@ -5,7 +5,9 @@ import { beamAim, beamGain, roadBeam, shoulderBeam, trafficBeam } from '../src/h
 import type { Catalog } from '../src/race.ts'
 const cars: Catalog = JSON.parse(readFileSync('public/cars/manifest.json', 'utf8'))
 test('driving intensity, scatter and traffic beams keep distinct optical axes', () => {
-  assert.ok(beamGain >= 1.1 && beamGain <= 1.15)
+  const increase = beamGain / 1.12
+  assert.ok(increase >= 1.1 && increase <= 1.15)
+  assert.ok(trafficBeam.outer > 0.635 && trafficBeam.outer < shoulderBeam.outer)
   assert.equal(shoulderBeam.layers & 2, 0)
   for (const light of [roadBeam, shoulderBeam, trafficBeam]) {
     assert.ok(light.inner > 0 && light.inner < light.outer && light.outer < Math.PI / 2)
@@ -32,6 +34,10 @@ test('the near lane edges lie inside the overlapping beams and centre stays cove
     const [offset, height] = car.lamps!.front
     for (const side of [-1, 1]) {
       for (const [distance, lateral, wide] of [
+        // Outside edge of the next lane, close up and farther down the road.
+        [2.25, 5.7, 1],
+        [10, 5.7, 0],
+        [15, 4.5, 0],
         [5, 1.9, 1],
         [10, 3.8, 0],
         [15, 0, 0],
@@ -43,7 +49,7 @@ test('the near lane edges lie inside the overlapping beams and centre stays cove
           (a * x - b * height + distance) / (Math.hypot(a, b, 1) * Math.hypot(x, height, distance)),
         )
         assert.ok(angle < (wide ? shoulderBeam : roadBeam).outer, car.id)
-        if (!lateral) assert.ok(angle < roadBeam.inner)
+        if (distance === 15) assert.ok(angle < roadBeam.inner, car.id)
       }
     }
   }

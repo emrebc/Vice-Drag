@@ -1,9 +1,11 @@
 export const playlist = [
-  { file: 'track1.mp3', name: 'RHYNO' },
+  { file: 'track1.mp3', name: 'Travis Scott · RHYNO' },
   { file: 'track2.mp3', name: 'Flower In A Hurricane' },
-  { file: 'track3.mp3', name: 'Track 03' },
-  { file: 'track4.mp3', name: 'Blood In Your Eyes' },
-  { file: 'track5.mp3', name: 'Track 05' },
+  { file: 'track3.mp3', name: 'Dua Lipa · Go Easy' },
+  { file: 'track4.mp3', name: 'Tove Lo · Blood In Your Eyes' },
+  { file: 'track5.mp3', name: 'Justice & The Weeknd · My Only Vice' },
+  { file: 'maintrack1.mp3', name: 'Fuerza Regida · Suzuki' },
+  { file: 'maintrack2.mp3', name: 'Omega & Chimbala · Se Me Nota (Agárrame)' },
 ] as const
 
 // Shuffle once on page load. Car swaps, retries and pause never redraw the order.

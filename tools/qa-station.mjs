@@ -2,7 +2,7 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
-const folder = '.local/bypass/station/'
+const folder = '.local/clearance/station/'
 mkdirSync(folder, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu'] })
 try {
@@ -12,62 +12,169 @@ try {
   p.on('pageerror', (e) => errors.push(e.message))
   await p.goto('http://127.0.0.1:5281/?qa')
   await p.waitForSelector('body[data-screen=home] #home', { timeout: 120000 })
-  await p.keyboard.press('Alt')
-  async function read(previous = '') {
+  await p.locator('#home [data-action=options]').click()
+  const settings = await p
+    .locator('#panel input[type=range]')
+    .evaluateAll((nodes) => nodes.map((n) => [n.id, n.valueAsNumber]))
+  console.log(settings)
+  assert.deepEqual(settings, [
+    ['volume', 100],
+    ['song', 100],
+    ['radioVolume', 100],
+  ])
+  await p.screenshot({ path: folder + 'defaults.jpg' })
+  await p.keyboard.press('Escape')
+  async function read(previous = '', menu = false) {
     await p.waitForFunction(
-      (prev) => {
+      ([prev, isMenu]) => {
         const { radio, bus } = window.vd.sound
+        const playing = bus.voices().filter((v) => v.heard && v.file.startsWith('fm'))
         return (
-          radio.slot !== prev &&
-          !!radio.voice &&
+          playing.length === 1 &&
+          playing[0].file !== prev &&
+          radio.onAir &&
           !radio.pending &&
-          bus.voices().some((v) => v.file === radio.slot && v.heard)
+          playing[0].file === radio.slot &&
+          document.querySelector(isMenu ? '#nowPlaying' : '#onAir.live strong')?.textContent ===
+            radio.name.toLocaleUpperCase('en-US')
         )
       },
-      previous,
-      { timeout: 52000 },
+      [previous, menu],
+      { timeout: 20000 },
     )
-    await p.waitForTimeout(280) // Allow the previous 40 ms fade and the mixer status update.
-    const r = await p.evaluate(() => {
-      const { radio, bus } = window.vd.sound
-      return {
-        title: document.querySelector('#nowPlaying').textContent,
-        file: radio.slot,
-        heard: bus.voices().filter((v) => v.heard && v.file.startsWith('fm')).length,
-      }
-    })
-    assert.equal(r.heard, 1)
-    order.push(r.file)
-    console.log(r)
+    const file = await p.evaluate(
+      () => window.vd.sound.bus.voices().find((v) => v.heard && v.file.startsWith('fm')).file,
+    )
+    console.log(menu ? 'Garage' : 'FM', file)
+    return file
   }
-  await read()
-  await p.screenshot({ path: folder + 'home.jpg' })
-  for (let i = 1; i < 10; i++) {
-    if (i === 5) {
-      // End a real track naturally with the maximum supported mixer pitch.
-      const ok = await p.evaluate(() => {
-        const a = window.vd.sound
-        return a.bus.pitch(a.radio.voice, 8)
-      })
-      assert.equal(ok, true)
-    } else await p.keyboard.press('n')
-    await read(order[i - 1])
+  const tracks = Array.from({ length: 7 }, (_, i) => 'fm' + (i + 1))
+  const menuOrder = [await read('', true)]
+  for (let i = 1; i < 7; i++) {
+    await p.keyboard.press('n')
+    menuOrder.push(await read(menuOrder.at(-1), true))
   }
-  for (const i of [0, 5]) assert.deepEqual(order.slice(i, i + 5).sort(), ['fm1', 'fm2', 'fm3', 'fm4', 'fm5'])
+  assert.deepEqual([...menuOrder].sort(), tracks)
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('#go:enabled')
+  assert.equal(await read('', true), menuOrder.at(-1))
+  await p.keyboard.press('n')
+  const opener = await read(menuOrder.at(-1), true)
   await p.evaluate(() => {
-    window.original = window.vd.sound.radio.voice
+    const r = window.vd.sound.radio
+    window.garageVoice = r.voice
+    window.dropped = []
+    window.monitor = true
+    function sample() {
+      if (!window.monitor) return
+      if (!r.onAir || r.voice !== window.garageVoice) window.dropped.push(document.body.dataset.screen)
+      requestAnimationFrame(sample)
+    }
+    sample()
+  })
+  await p.locator('#go:enabled').click({ timeout: 60000 })
+  await p.waitForFunction(() => window.vd.playing, null, { timeout: 60000 })
+  await p.keyboard.press('Enter')
+  async function drive() {
+    await p.waitForFunction(() => window.vd.playing && window.vd.game.t > 0.15)
+    await p.evaluate(() => {
+      window.vd.game.rivals = []
+    })
+    return read()
+  }
+  order.push(await drive())
+  assert.equal(order[0], opener)
+  const dropped = await p.evaluate(() => {
+    window.monitor = false
+    return window.dropped
+  })
+  assert.deepEqual(dropped, [])
+  console.log('Same voice from garage through loading and launch', opener)
+  await p.waitForTimeout(420)
+  const shot = async (n) => p.screenshot({ path: folder + n + '.jpg', quality: 93 })
+  await shot('air')
+  await p.waitForSelector('#onAir', { state: 'hidden', timeout: 12000 })
+  for (let i = 1; i < 7; i++) {
+    await p.keyboard.press('n')
+    order.push(await read(order.at(-1)))
+    if (order.at(-1) === 'fm7') {
+      await p.waitForTimeout(480)
+      await shot('label')
+    }
+  }
+  assert.deepEqual([...order].sort(), tracks)
+  const impact = async () => {
+    await p.evaluate(() => {
+      window.firstVoice = window.vd.sound.radio.voice
+      window.vd.game.hp = 0
+    })
+    await p.waitForSelector('body.impact')
+    await p.waitForFunction(() => window.vd.sound.bus.voices().some((v) => v.file === 'wasted' && v.heard))
+    assert.ok(await p.evaluate(() => !window.vd.sound.radio.onAir))
+  }
+  const resumed = async () => {
+    await p.waitForFunction(
+      () => {
+        const { radio, bus } = window.vd.sound
+        return (
+          radio.onAir &&
+          bus.voices().some((v) => v.heard && v.file === radio.slot) &&
+          !bus.voices().some((v) => v.heard && v.file === 'wasted')
+        )
+      },
+      null,
+      { timeout: 15000 },
+    )
+    assert.ok(await p.evaluate(() => window.firstVoice === window.vd.sound.radio.voice))
+  }
+  await impact()
+  const t0 = Date.now()
+  await p.waitForTimeout(590)
+  await shot('impact')
+  await p.waitForSelector('#panel .dataRow')
+  await p.waitForTimeout(650)
+  assert.ok(await p.evaluate(() => !window.vd.sound.radio.onAir))
+  await shot('finish')
+  await resumed()
+  const seconds = (Date.now() - t0) / 1000
+  console.log('Natural resume', seconds)
+  assert.ok(seconds > 6.9 && seconds < 10)
+  await p.locator('#panel [data-action=start]').click()
+  assert.equal(await drive(), order.at(-1))
+  await impact()
+  await p.waitForTimeout(300)
+  await p.evaluate(() => {
+    window.overlaps = []
+    const check = () => {
+      const voices = window.vd.sound.bus.voices().filter((v) => v.heard)
+      if (voices.some((v) => v.file === 'wasted') && voices.some((v) => v.file.startsWith('fm')))
+        window.overlaps.push(performance.now())
+      requestAnimationFrame(check)
+    }
+    check()
   })
   await p.keyboard.press('Enter')
-  await p.locator('#go:enabled').click({ timeout: 60000 })
-  await p.waitForFunction(() => window.vd.playing && window.vd.game.t > 0.5, null, { timeout: 40000 })
-  const same = await p.evaluate(() => {
-    const { radio, bus } = window.vd.sound
-    return window.original === radio.voice && bus.voices().some((v) => v.file === radio.slot && v.heard)
-  })
-  assert.equal(same, true)
+  await p.waitForSelector('body[data-screen=load]')
+  await resumed()
+  assert.equal(await drive(), order.at(-1))
+  await p.keyboard.press('Escape')
+  await p.locator('#panel [data-action=garage]').click()
+  await p.waitForSelector('#go:enabled')
+  assert.equal(await read('', true), order.at(-1))
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('body[data-screen=home]')
+  await resumed()
+  assert.equal(await read('', true), order.at(-1))
+  await p.keyboard.press('n')
+  const next = await read(order.at(-1), true)
+  const overlaps = await p.evaluate(() => window.overlaps)
+  console.log({ overlaps, errors })
+  assert.deepEqual(overlaps, [])
   assert.deepEqual(errors, [])
-  console.log('Menu -> drive same voice', same)
-  writeFileSync(folder + 'results.json', JSON.stringify({ order, same, errors }, null, 2))
+  writeFileSync(
+    folder + 'results.json',
+    JSON.stringify({ settings, menuOrder, opener, dropped, order, next, seconds, overlaps, errors }, null, 2),
+  )
 } finally {
   await browser.close()
 }

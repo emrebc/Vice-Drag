@@ -1,11 +1,11 @@
-import { underglow } from './underglow.ts'
+import { fixture } from './underglow.ts'
 import { linearRgb } from './finish.ts'
 import { trackingShot } from './opening.ts'
 import { beamAim, beamGain, roadBeam, shoulderBeam, trafficBeam } from './headlights.ts'
 import { vehicleParameters } from './trafficPaint.ts'
 import { shutterForSpeed, streakLimit } from './speedBlur.ts'
 import type { Renderer, Model, SceneObject, Light, Level } from 'raysynapse'
-import { streetlight, lightCount, streetlightShape } from './streetlights.ts'
+import { streetlight, lightCount, streetlightShape, shoreLampOffset } from './streetlights.ts'
 import { midnight } from './sky'
 import { damp, type Catalog, type Race, type ModelInfo } from './race.ts'
 import { runtime } from './runtime'
@@ -67,23 +67,14 @@ export class View {
   private stripes: Light[] = []
   private head: Light[] = []
   private tail: Light[] = []
-  private sill: Light[] = []
+  private preset = 0
+  private walls: SceneObject[] = []
+  private rails: SceneObject[] = []
   private factory: [number, number, number, number] = [1, 1, 1, 1]
-  private pool!: SceneObject
   appearance(paint: string, neon: string) {
     if (!this.driver) return
     this.driver.model.material('paint').base = paint ? [...linearRgb(paint), this.factory[3]] : this.factory
-    this.pool.visible = !!neon
-    if (neon && !this.sill.length) {
-      // Layer 8 is just the wet road. Keep the light off the interior, tyres and traffic.
-      this.sill = Array.from({ length: 10 }, () =>
-        this.r.addLight({ range: 1.62, radius: 0.39, layers: 8, intensity: [0, 0, 0] }),
-      )
-    }
-    const [r, g, b] = linearRgb(neon || '#000000')
-    const m = this.pool.model
-    m.material(m.materials[0]).base = [r * 0.6, g * 0.6, b * 0.6, 1]
-    for (const l of this.sill) l.intensity = [r * 0.32, g * 0.32, b * 0.32]
+    this.preset = fixture(this.selected!, neon)
     this.r.resetHistory()
   }
   private spill: Light[] = []
@@ -128,7 +119,9 @@ export class View {
     const api = await runtime('index')
     const support = await api.checkSupport()
     if (!support.ok)
-      throw new Error('WebGPU bulunamadı. Donanım hızlandırmasını açıp WebGPU destekli güncel bir tarayıcıyla tekrar dene.')
+      throw new Error(
+        'WebGPU bulunamadı. Donanım hızlandırmasını açıp WebGPU destekli güncel bir tarayıcıyla tekrar dene.',
+      )
     this.r = await api.createRenderer({
       canvas,
       quality: this.quality,
@@ -179,7 +172,6 @@ export class View {
     ctx.fillRect(23, 48, 82, 163)
     await shadow.setTexture(shadow.materials[0], surf)
     this.contact = r.spawn(shadow)
-    this.pool = await underglow(r)
     this.garageLights = [
       r.addLight({ position: [-3, 3, 3], intensity: [34, 46, 66], radius: 1.1, range: 10 }),
       r.addLight({ position: [3.4, 2.4, -2], intensity: [3, 36, 62], radius: 1, range: 9 }),
@@ -209,14 +201,15 @@ export class View {
     // Very local reflections from each housing, restricted to the player body.
     this.self = Array.from({ length: 4 }, () => r.addLight({ range: 0.47, radius: 0.21, layers: 2 }))
   }
-  private roadBudget = 3550000
+  // A new run samples this cap before the camera roll, then holds its target.
+  private roadBudget = 1520000
   private inRace = false
   pixels = 0
+  // Calibrate behind the loading cover. The first visible frame and the
+  // camera handoff use the same attachments, history and internal resolution.
   fitRoad(ms: number) {
-    if (ms <= 35 || this.pixels <= 1450000) return
-    // Keep the full reflection pass on high. Drop internal pixel count only
-    // when a high-DPI display cannot sustain a 30 Hz driving view.
-    this.roadBudget = Math.max(1260000, Math.floor((this.pixels * 23) / ms))
+    if (this.quality !== 'high' || this.pixels < 940000 || ms <= 32) return
+    this.roadBudget = Math.max(928000, Math.round((this.pixels * 28) / ms))
     this.resize()
     this.r.camera.cut()
   }
@@ -227,7 +220,7 @@ export class View {
     const k = Math.min(
       devicePixelRatio,
       Math.sqrt(
-        { low: 800000, medium: 1260000, high: this.inRace ? this.roadBudget : 3550000 }[this.quality] /
+        { low: 800000, medium: 1050000, high: this.inRace ? this.roadBudget : 3550000 }[this.quality] /
           (w * h),
       ),
     )
@@ -253,13 +246,20 @@ export class View {
         /^Through$|^Connector$|^Tab$|^costa\.[a-z]/.test(tag)
       )
         m.material(tag).unlit = true
-    if (path === 'road/deck.glb' || /^(world\/outskirts|road\/guide)-[14]\.glb$/.test(path)) {
+    if (
+      path === 'road/deck.glb' ||
+      path === 'road/walls.glb' ||
+      path === 'road/rails.glb' ||
+      /^(world\/outskirts|road\/guide)-[14]\.glb$/.test(path)
+    ) {
       for (const tag of m.materials) {
         const mat = m.material(tag)
-        mat.displacement = path === 'road/deck.glb' ? 24 : 46
+        mat.displacement = /^road\/(deck|walls|rails)/.test(path) ? 24 : 46
         mat.shader = 'parkway'
       }
     }
+    if (path === 'road/welcome.glb') m.material('Message').shader = 'marquee'
+    if (path.startsWith('world/bay-') && m.materials.includes('Water')) m.material('Water').shader = 'tide'
     if (path.startsWith('cars/')) {
       if (m.materials.includes('glass') && m.material('glass').blend) m.material('glass').shader = 'glazing'
       for (const tag of ['head', 'tail', 'lens'])
@@ -320,7 +320,6 @@ export class View {
     this.driver = this.r.spawn(model, { layers: 2 })
     this.animate = drivetrain(this.driver, car)
     this.contact.scale.set(car.width / 1.82, 1, car.length / 4.61)
-    this.pool.scale.set(car.width / 1.82, 1, car.length / 4.61)
     this.emit.clear()
     for (const key of ['tail', 'lens'])
       if (model.materials.includes(key)) this.emit.set(key, [...model.material(key).emissive])
@@ -340,8 +339,13 @@ export class View {
     return this.models.get(path)!
   }
   async stage() {
-    const [deck, skyline] = await Promise.all([this.cache('road/deck.glb'), this.cache('world/0.glb')])
+    const [deck, skyline, wall] = await Promise.all([
+      this.cache('road/deck.glb'),
+      this.cache('world/0.glb'),
+      this.cache('road/walls.glb'),
+    ])
     if (this.terrain.length) return
+    this.walls.push(this.r.spawn(wall, { layers: 9 }))
     this.terrain.push([this.r.spawn(deck, { layers: 9 }), this.r.spawn(skyline)])
     for (let i = 0; i < lightCount; i++) {
       this.lights.push(
@@ -406,12 +410,13 @@ export class View {
       this.country = await Promise.all(
         Array.from({ length: (circuit - cityEnd) / T }, async (_, index) => {
           const k = index - (bayStart - cityEnd) / T,
-            shore = index === 5 + bayLength / T
+            shore = k === bayLength / T
           const part = shore ? 5 : index
           const files = k >= 0 && !shore ? ['world/bay-' + k + '.glb'] : ['world/outskirts-' + part + '.glb']
           if (index === 0 || index === 2 || shore) files.push('road/advert-' + part + '.glb')
           if (index === 1 || index === 4) files.push('road/guide-' + index + '.glb')
           if (index === 3) files.push('road/crossing.glb')
+          if (shore) files.push('road/welcome.glb')
           return Promise.all(
             files.map(async (path) => {
               const model = await this.cache(path)
@@ -421,7 +426,7 @@ export class View {
           )
         }),
       )
-      this.pylons = Array.from({ length: 4 }, () =>
+      this.pylons = Array.from({ length: 6 }, () =>
         this.r.addLight({
           intensity: [0, 0, 0],
           range: 24,
@@ -449,6 +454,11 @@ export class View {
             this.r.spawn(m, { visible: false, layers: m === deck ? 9 : 1 }),
           ),
         )
+      const rail = await this.cache('road/rails.glb')
+      for (let i = 0; i < this.terrain.length; i++) {
+        this.rails.push(this.r.spawn(rail, { visible: false, layers: 9 }))
+        if (i) this.walls.push(this.r.spawn(this.walls[0].model, { visible: false, layers: 9 }))
+      }
       this.traffic = imported.slice(9, 9 + race.cars.length)
       const lod = imported.slice(9 + race.cars.length)
       for (const m of [...this.traffic, ...lod]) {
@@ -488,7 +498,8 @@ export class View {
     this.fov = 0.9
     this.r.camera.cut()
   }
-  private street(d: number, showroom: boolean, rearView = false) {
+  private street(d: number, showroom: boolean, rearView = false, time = 0) {
+    const reach = rearView ? 180 : 482
     this.locations.fill(NaN)
     const first = Math.floor((d - (rearView ? T : 14)) / T)
     this.route = routeAt(d)
@@ -497,9 +508,14 @@ export class View {
       visible = 0
     const place = (o: SceneObject, p: RoadFrame, bend = 0) => {
       if (!o.visible) o.visible = true
-      o.position.set(p.x, 0, p.z)
+      o.position.set(p.x, -this.route.height, p.z)
       o.rotation.setEuler(0, p.yaw, 0)
-      if (o.model === this.terrain[0][0].model) o.parameters = [bend, 0, 0, 0]
+      if (
+        o.model === this.terrain[0][0].model ||
+        o.model === this.walls[0].model ||
+        o.model === this.rails[0]?.model
+      )
+        o.parameters = [bend, 0, 0, 0]
     }
     for (let k = 0; k < this.terrain.length; k++) {
       const idx = first + ((k - (first % 4) + 4) % 4),
@@ -509,17 +525,30 @@ export class View {
       const c = showroom ? 0 : sector(idx * T - 36),
         h = roads[(idx + roads.length) % roads.length]
       const pose = showroom ? { x: 0, z: 74, yaw: 0 } : route(-z)
-      if (!showroom && rural >= 0 && z > -482) {
+      const bay = c === 5,
+        edge = bay ? this.rails[k] : this.walls[k]
+      // Values 2..11 identify the ten bridge tiles. Signed values below
+      // one remain the horizontal turn parameters of the rural sections.
+      const profile = showroom ? 0 : bay ? 2 + rural - (bayStart - cityEnd) / T : bendAt(idx)
+      const visibleDeck = showroom ? k === 0 : z > -reach
+      if (visibleDeck) place(edge, pose, profile)
+      else edge.visible = false
+      const other = bay ? this.walls[k] : this.rails[k]
+      if (other?.visible) other.visible = false
+      if (!showroom && rural >= 0 && z > -reach) {
         visible |= 1 << rural
-        for (const o of this.country[rural]) place(o, pose)
+        for (const o of this.country[rural]) {
+          if (bay) o.parameters = [0, (rural - (bayStart - cityEnd) / T) * T, time, 0]
+          place(o, pose)
+        }
       }
-      if (!showroom && (c === 1 || c === 3) && z > -482 && z < 136) {
+      if (!showroom && (c === 1 || c === 3) && z > -reach && z < 136) {
         const slot = c === 1 ? 0 : 1
         const prev = this.locations[slot]
         if (Number.isFinite(prev)) this.locations[slot + 2] = Math.min(prev, z)
         this.locations[slot] = Number.isFinite(prev) ? Math.max(prev, z) : z
       }
-      const far = !showroom && z > -482 && z < -260 && !!this.horizon[c]
+      const far = !showroom && z > -reach && z < -260 && !!this.horizon[c]
       if (far) {
         place(this.horizon[c], pose)
         remote |= 1 << c
@@ -528,8 +557,9 @@ export class View {
         const a = row[j]
         const show = showroom
           ? k === 0 && j <= 1
-          : z > -482 && (j === 0 || (rural < 0 && ((!far && j === c + 1) || j === h + 5)))
-        if (show) place(a, pose, showroom ? 0 : bendAt(idx))
+          : z > -reach && (j === 0 || (rural < 0 && ((!far && j === c + 1) || j === h + 5)))
+        // Only the deck carries the lamp. Leave the barrier profile flat.
+        if (show) place(a, pose, j === 0 && c === 6 ? -shoreLampOffset : profile)
         else if (a.visible) a.visible = false
       }
     }
@@ -543,16 +573,17 @@ export class View {
       const p = route(-position[2], position[0]),
         lateral = i % 2 ? -0.37 : 0.37
       const lamp = this.lights[i]
-      lamp.position = [p.x, position[1], p.z]
+      lamp.position = [p.x, position[1] + this.route.surface(-position[2]).y, p.z]
       lamp.direction = [lateral * Math.cos(p.yaw), -1, -lateral * Math.sin(p.yaw)]
       lamp.intensity = intensity
     }
     for (const [i, l] of this.pylons.entries()) {
-      const offset = bayStart + (1.5 + Math.floor(i / 2)) * T - (d % circuit)
+      const offset = bayStart + [2.5, 4.5, 7.5][Math.floor(i / 2)] * T - (d % circuit)
       const fade = showroom ? 0 : Math.min(1, Math.max(0, (180 - Math.abs(offset)) / 100))
       const p = route(offset, i % 2 ? 5 : -5)
-      l.position = [p.x, 13.5, p.z]
-      l.intensity = [24 * fade, 98 * fade, 116 * fade]
+      l.position = [p.x, 13.5 + this.route.surface(offset).y, p.z]
+      l.intensity =
+        i === 2 || i === 3 ? [115 * fade, 78 * fade, 34 * fade] : [24 * fade, 98 * fade, 116 * fade]
     }
     const toBridge = cityEnd + 3 * T + 96 - (d % circuit)
     for (const [n, light] of this.underpass.entries()) {
@@ -620,11 +651,11 @@ export class View {
     this.lastMode = this.mode
     // Project the road through the fractional part of the fixed physics step.
     const d = g.travel + g.speed * remainder + 36
-    this.street(d, false, opening >= 0 && opening < 0.55)
+    this.street(d, false, opening >= 0 && opening < 0.38, g.t)
     for (const l of this.garageLights) l.range = 0.01
-    const { rotate, yaw } = this.route
+    const { tangent: rotate, yaw, pitch: incline } = this.route
     car.position = rotate([g.x, 0, 0])
-    car.rotation.setEuler(g.pitch, g.yaw, g.roll)
+    car.rotation.setEuler(g.pitch + incline, g.yaw, g.roll)
     if (yaw) {
       // Pre-multiply by road bearing, keeping roll and pitch about car axes.
       const [x, y, z, w] = car.rotation.toArray(),
@@ -636,7 +667,7 @@ export class View {
     this.animate?.(g, this.route(2.7).yaw)
     car.visible = true
     this.contact.position = rotate([g.x, 0, 0])
-    this.contact.rotation.setEuler(0, yaw + g.yaw, 0)
+    this.contact.rotation.setEuler(incline, yaw + g.yaw, 0)
     this.contact.visible = car.visible
     const drift = g.yaw * 4
     const preview = this.route(38).x
@@ -685,7 +716,10 @@ export class View {
     for (let i = 0; i < g.rivals.length; i++) {
       const a = g.rivals[i],
         far = this.distant[i]
-      const visible = a.z > -4 && a.z < 310 && !(a.z < 0 && Math.abs(g.x - a.x) < 1.87 && a.speed >= g.speed)
+      const visible =
+        a.z > -4 &&
+        a.z < (opening >= 0 && opening < 0.38 ? 65 : 310) &&
+        !(a.z < 0 && Math.abs(g.x - a.x) < 1.87 && a.speed >= g.speed)
       this.shadows[i].visible = visible && a.z < 77
       if (!visible) {
         if (far.visible) far.visible = false
@@ -693,10 +727,12 @@ export class View {
       }
       if (this.shadows[i].visible) {
         const p = this.route.world(a.z, a.x)
-        this.shadows[i].position.set(p.x, 0, p.z)
-        this.shadows[i].rotation.setEuler(0, p.yaw + a.yaw, 0)
+        const floor = this.route.surface(a.z)
+        this.shadows[i].position.set(p.x, floor.y, p.z)
+        this.shadows[i].rotation.setEuler(floor.pitch, p.yaw + a.yaw, 0)
       }
-      if (a.z <= 64) nearest.push(i)
+      if (a.z <= (opening >= 0 ? 24 + 40 * Math.max(0, Math.min(1, (opening - 0.45) * 2)) : 64))
+        nearest.push(i)
       else this.placeTraffic(far, a)
     }
     // Select the closest cars first. Additional copies use the matching
@@ -728,21 +764,26 @@ export class View {
         yaw = p.yaw + a.yaw,
         c = Math.cos(yaw),
         s = Math.sin(yaw)
+      const floor = this.route.surface(a.z)
       const offset = Math.max(meta.length * 0.55, rear[2] + 0.35)
       const falloff = Math.min(1, (64 - a.z) * 0.08)
       for (const side of [-1, 1]) {
         const light = this.chase[lit++],
           x = rear[0] * side
-        light.position = [p.x + x * c + offset * s, rear[1], p.z + offset * c - x * s]
+        light.position = [
+          p.x + x * c + offset * s,
+          floor.y + rear[1] - offset * Math.sin(floor.pitch),
+          p.z + offset * c - x * s,
+        ]
         light.intensity = [(1.12 + 3.35 * a.braking) * falloff, 0.012 * falloff, 0.019 * falloff]
       }
       const light = this.chase[lit++]
       light.position = [
         p.x - s * meta.length * 0.54,
-        meta.lamps?.front[1] ?? 0.63,
+        floor.y + (meta.lamps?.front[1] ?? 0.63) + meta.length * 0.54 * Math.sin(floor.pitch),
         p.z - c * meta.length * 0.54,
       ]
-      light.direction = [-s, -0.117, -c]
+      light.direction = [-s, -0.117 + Math.sin(floor.pitch), -c]
       const power = falloff * beamGain
       light.intensity = [38 * power, 44 * power, 51 * power]
     }
@@ -752,32 +793,25 @@ export class View {
     if (!o.visible) o.visible = true
     o.parameters = vehicleParameters(a.paint, a.braking)
     const p = this.route.world(a.z, a.x)
-    o.position.set(p.x, 0, p.z)
-    o.rotation.setEuler(0, p.yaw + a.yaw, 0)
+    const floor = this.route.surface(a.z)
+    o.position.set(p.x, floor.y, p.z)
+    o.rotation.setEuler(floor.pitch, p.yaw + a.yaw, 0)
   }
   private vehicleLights(car: ModelInfo, g?: Race) {
     const nose = car.lamps?.front ?? [car.width * 0.355, 0.67, -car.length * 0.5]
     const rear = car.lamps?.rear ?? [car.width * 0.36, 0.7, car.length * 0.5]
     const { x: offset = 0, yaw = 0, roll = 0, pitch = 0 } = g ?? {}
     const classic = car.id === 'r34' || car.id === 'supra' || car.id === 'm3gtr'
-    const { rotate } = this.route
+    const { tangent: rotate } = this.route
     const aim = yaw + (g ? this.route(25).yaw * 0.52 : 0)
     const lamp = (x: number, y: number, z: number) =>
       rotate([offset + x + z * yaw, y + x * roll - z * pitch, z - x * yaw])
-    if (this.pool.visible) {
-      this.pool.position = rotate([offset, 0, 0])
-      this.pool.rotation.setEuler(0, this.route.yaw + yaw, 0)
-      for (const side of [-1, 1]) {
-        const i = side === 1 ? 5 : 0
-        for (let j = 0; j < 3; j++)
-          this.sill[i + j].position = lamp(side * car.width * 0.48, 0.24, (j - 1) * car.length * 0.19)
-        for (let j = 0; j < 2; j++)
-          this.sill[i + 3 + j].position = lamp(
-            side * car.width * 0.22,
-            0.24,
-            (j ? 1 : -1) * car.length * 0.444,
-          )
-      }
+    const [px, , pz] = rotate([offset, 0, 0])
+    const bearing = this.route.yaw + yaw
+    for (const row of this.terrain) {
+      const deck = row[0]
+      if (!deck.visible) continue
+      deck.parameters = [deck.parameters?.[0] ?? 0, px, pz, this.preset ? this.preset + 0.5 + bearing : 0]
     }
     for (let n = 0; n < 2; n++) {
       const side = 2 * n - 1,

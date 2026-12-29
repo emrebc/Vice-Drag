@@ -1,9 +1,9 @@
 // Half cones in radians and on-axis intensity in candela. The short lobe
 // crosses traffic, the longer lobe illuminates deck layer 8 only.
-export const beamGain = 1.12
-export const roadBeam = { range: 78, inner: 0.166, outer: 0.362, radius: 0.43 }
-export const shoulderBeam = { range: 28, inner: 0.41, outer: 0.866, radius: 0.42, layers: 5 }
-export const trafficBeam = { range: 24, inner: 0.35, outer: 0.635, radius: 0.6 }
+export const beamGain = 1.28
+export const roadBeam = { range: 84, inner: 0.2, outer: 0.43, radius: 0.43 }
+export const shoulderBeam = { range: 30, inner: 0.48, outer: 0.97, radius: 0.42, layers: 5 }
+export const trafficBeam = { range: 26, inner: 0.39, outer: 0.71, radius: 0.6 }
 export const beamAim = (
   side: number,
   yaw: number,
@@ -18,5 +18,5 @@ export const beamAim = (
   // Self-levelling linkage retains a little pitch reaction without doubling
   // the ground intersection when the nose lifts under boost.
   const reaction = Math.max(-slope * 0.2, Math.min(slope * 0.2, pitch * 0.28))
-  return [-yaw + side * (wide ? 0.235 : 0.076), reaction - slope, -1]
+  return [-yaw + side * (wide ? 0.27 : 0.095), reaction - slope, -1]
 }

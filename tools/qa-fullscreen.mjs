@@ -1,0 +1,120 @@
+// Run against the local game, using real Chrome fullscreen transitions.
+import { chromium } from 'playwright'
+import { mkdirSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const folder = '.local/fullscreen/'
+mkdirSync(folder, { recursive: true })
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu'] })
+try {
+  const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  p.setDefaultTimeout(60000)
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  const button = p.locator('[data-action=fullscreen]')
+  const setting = p.locator('#fullscreen')
+  const pause = p.locator('#panel [data-action=close].primary')
+  const escape = () => p.keyboard.press('Escape')
+  const shot = async (name) => p.screenshot({ path: folder + name + '.jpg', quality: 94 })
+  const check = async (full, where) => {
+    await p.waitForFunction((desired) => Boolean(document.fullscreenElement) === desired, full)
+    await button.waitFor({ state: full ? 'hidden' : 'visible' })
+    if (await setting.isVisible()) assert.equal(await setting.isChecked(), full, where)
+    if (!full) {
+      const ok = await button.evaluate((b) => {
+        const r = b.getBoundingClientRect()
+        return (
+          r.right > innerWidth * 0.9 &&
+          r.top < innerHeight * 0.1 &&
+          !b.closest('[inert]') &&
+          b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        )
+      })
+      assert.ok(ok, where + ' corner unreachable')
+    }
+    console.log(where, full ? 'fullscreen' : 'window')
+  }
+  await p.goto(process.argv[2] || 'http://127.0.0.1:5281/?qa')
+  await check(false, 'boot')
+  await p.waitForSelector('#home')
+  await check(false, 'home')
+  await button.click()
+  await check(true, 'home')
+  await p.locator('#home [data-action=options]').click()
+  await check(true, 'settings')
+  await shot('options')
+  await setting.uncheck()
+  await check(false, 'settings')
+  await button.click()
+  await check(true, 'modal button')
+  await setting.uncheck()
+  await check(false, 'settings uncheck')
+  await setting.check()
+  await check(true, 'settings check')
+  await escape()
+  await escape()
+  await check(false, 'double ESC from options')
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('#go:enabled')
+  await check(false, 'garage')
+  await p.locator('#go').click()
+  await p.waitForSelector('body[data-screen=load]')
+  await check(false, 'loading')
+  await p.waitForSelector('#hud')
+  await check(false, 'opening')
+  if (await p.locator('#opening').isVisible()) await p.keyboard.press('Enter')
+  await p.waitForTimeout(550)
+  await shot('race')
+  await button.click()
+  await check(true, 'race')
+  await p.waitForTimeout(400)
+  await p.keyboard.down('Escape')
+  await p.keyboard.down('Escape')
+  await p.keyboard.up('Escape')
+  await pause.waitFor({ state: 'visible', timeout: 2000 })
+  await check(true, 'single ESC, repeat ignored')
+  await p.waitForTimeout(610)
+  await escape()
+  await pause.waitFor({ state: 'hidden' })
+  await check(true, 'delayed ESC resumes')
+  await p.waitForTimeout(600)
+  await escape()
+  await escape()
+  await check(false, 'race double ESC')
+  await pause.waitFor({ state: 'visible', timeout: 1800 })
+  await shot('paused')
+  await p.locator('#panel [data-action=options]').click()
+  await setting.check()
+  await check(true, 'pause options')
+  await setting.uncheck()
+  await check(false, 'pause options exit')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await check(false, 'small settings')
+  await shot('small-options')
+  await p.setViewportSize({ width: 1366, height: 768 })
+  await escape()
+  await pause.click()
+  await check(false, 'resumed')
+  await button.click()
+  await check(true, 'external exit start')
+  await p.evaluate(() => document.exitFullscreen())
+  await check(false, 'external exit')
+  await pause.waitFor({ state: 'visible', timeout: 2000 })
+  await pause.click()
+  await escape()
+  await pause.waitFor({ state: 'visible', timeout: 2000 })
+  await escape()
+  await pause.waitFor({ state: 'hidden' })
+  await check(false, 'windowed pause and resume')
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(250)
+    await check(false, 'race ' + width)
+    await shot('race-' + width)
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}

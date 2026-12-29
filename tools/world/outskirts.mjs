@@ -160,6 +160,7 @@ const corridor = (id, s, t) => {
   if (
     (id === 0 && s === 1 && t > 63 && t < 154) ||
     (id === 2 && s === -1 && t > 46 && t < 124) ||
+    (id === 5 && s === -1 && t < 55) ||
     (id === 5 && s === 1 && t < 94)
   )
     return true
@@ -412,6 +413,8 @@ function distribution() {
           [168, y],
           [216, y],
         ]
+  // Underground crossing at the quay. Resume aerial lines beyond the welcome sign.
+  if (block === 5) spans.splice(0, 2)
   for (const [d, h] of spans) if (d > 0 && d < 192) pole(d, h)
   for (let k = 1; k < spans.length; k++) {
     const [a, u] = spans[k - 1],
@@ -885,6 +888,7 @@ function sector(i) {
   }
 }
 for (let i = 0; i < 6; i++) {
+  if (process.argv.length > 2 && !process.argv.slice(2).includes(String(i))) continue
   sector(i)
   await model.export('public/world/outskirts-' + i + '.glb')
 }

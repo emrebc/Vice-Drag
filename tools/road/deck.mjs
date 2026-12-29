@@ -1,4 +1,4 @@
-import { BoxGeometry } from 'three'
+import { BoxGeometry, CylinderGeometry } from 'three'
 import { Model } from './mesh.mjs'
 import { pavement, concrete } from './pavement.mjs'
 
@@ -112,20 +112,53 @@ function barriers(g, side) {
     rod('Steel', 0x4a5874, [x(11.94), 1.12, -d], [x(11.94), 1.12, -(d + 6)], 0.027, 8)
   }
 }
-function expansion(g, d) {
-  const b = g.box.bind(g)
-  b('Rubber', 0x161b24, 0, 0.002, -d, 22.8, 0.004, 0.111)
-  for (const s of [-1, 1]) b('Steel', 0x697381, 0, 0.004, -d + s * 0.048, 22.8, 0.004, 0.018)
-  for (let i = 0; i < 42; i++) {
-    b('Steel', 0x434e59, (i - 20.5) * 0.536, 0.004, -d, 0.153, 0.006, 0.078)
+// Interchangeable edges share one asphalt and lamp model across the entire run.
+export async function parapet(bridge) {
+  const g = new Model(bridge ? 'Bay span railing' : 'Jersey curb')
+  if (!bridge) {
+    g.define('Formwork', { ...(await concrete()), rough: 0.89, emission: 0x101728 })
+    g.define('Pearl markers', { base: 0xd2dfef, emission: 0xbfdeff, strength: 1.6 })
+    g.define('Gold markers', { base: 0xffb31f, emission: 0xff8518, strength: 1.8 })
+    for (const side of [-1, 1]) barriers(g, side)
+    return g
   }
+  for (const side of [-1, 1]) {
+    const x = side * 11.72
+    // A single straight 192 m chord would cut through the graded deck.
+    g.part('Rubber', new BoxGeometry(0.64, 0.245, 192, 1, 1, 64).translate(x, 0.031, -96), 0x52596c)
+    g.part('Steel', new BoxGeometry(0.6, 0.028, 192, 1, 1, 64).translate(x, 0.163, -96), 0xb2c3d1)
+    for (const [h, r, col] of [
+      [0.52, 0.042, 0x556b78],
+      [0.93, 0.065, 0xaac1cc],
+    ]) {
+      g.part(
+        'Steel',
+        new CylinderGeometry(r, r, 192, 10, 64, true).rotateX(Math.PI / 2).translate(x, h, -96),
+        col,
+      )
+    }
+    for (let i = 0; i < 32; i++) {
+      const z = -3 - i * 6
+      g.box('Steel', 0x708491, x, 0.55, z, 0.128, 0.8, 0.142)
+      g.box('Steel', 0x425569, x, 0.195, z, 0.346, 0.063, 0.363)
+      g.box('Steel', 0x93a7b8, x, 0.865, z, 0.19, 0.105, 0.17)
+    }
+    for (let d = side < 0 ? 12 : 60; d < 192; d += 96) {
+      g.box('Steel', 0x6e7e93, 11.84 * side, 0.59, -d, 0.48, 0.904, 0.61)
+      g.box('Steel', 0x3b475b, 11.84 * side, 0.21, -d, 0.55, 0.155, 0.75)
+    }
+  }
+  return g
 }
+
 // Vary the batch tint and the wheel paths over the complete 192 m segment.
 // UV movement falls to zero at markings and tile boundaries.
 function roadSurface(g) {
   const b = g.batches.get('Macadam')
+  // The vertex shader bends the road along its length. Sample every 75 cm
+  // while keeping the 24 m texture repeats and the transverse lane grid.
   const columns = 36,
-    rows = 16
+    rows = 32
   for (let j = 0; j < 8; j++) {
     for (let r = 0; r <= rows; r++)
       for (let c = 0; c <= columns; c++) {
@@ -143,7 +176,12 @@ function roadSurface(g) {
         const channel = (q) => Math.min(255, Math.round(255 * q * shade))
         b.vertices.push(x, 0, -d)
         b.normals.push(0, 1, 0)
-        b.colors.push(channel(1 - 0.072 * temper), channel(1 - 0.023 * temper), channel(1 + 0.07 * temper), 255)
+        b.colors.push(
+          channel(1 - 0.072 * temper),
+          channel(1 - 0.023 * temper),
+          channel(1 + 0.07 * temper),
+          255,
+        )
         b.uv.push(c / columns + (interior * bend * 0.083) / 22.8, 1 - r / rows + (0.442 * warp) / 24)
         if (r > 0 && c > 0) {
           const a = index - columns - 2
@@ -156,19 +194,14 @@ export async function deck() {
   const g = new Model('Northeast causeway')
   const [albedo, normal, packed, mask] = await pavement()
   g.define('Macadam', { rough: 1, metal: 0, albedo, normal, packed, mask, emission: 0x6e78a2 })
-  g.define('Formwork', { ...(await concrete()), rough: 0.89, emission: 0x101728 })
   g.define('Sodium', { base: 0xffe6c8, emission: 0xffbb76, strength: 3.3 })
   g.define('Mercury', { base: 0xbdefff, emission: 0xa6e7ff, strength: 3.1 })
-  g.define('Pearl markers', { base: 0xd2dfef, emission: 0xbfdeff, strength: 1.6 })
-  g.define('Gold markers', { base: 0xffb31f, emission: 0xff8518, strength: 1.8 })
   roadSurface(g)
   // A full-length chord would poke out underneath a curved carriageway.
   g.part('Rubber', new BoxGeometry(24.16, 1.01, 192, 1, 1, 64).translate(0, -0.52, -96), 0x383548)
   for (const side of [-1, 1]) {
-    barriers(g, side)
     // Four poles per section. Opposite sides alternate every 48 m.
     for (let d = side < 0 ? 12 : 60; d < 192; d += 96) luminaire(g, side, d)
   }
-  for (const d of [25, 89, 153]) expansion(g, d)
   return g
 }

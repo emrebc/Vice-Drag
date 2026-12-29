@@ -61,10 +61,18 @@ export class Sound {
   private streams = new Map<Rival, Voice>()
   private ready = false
   private current = ''
-  volume = 0.65
-  song = 0.43
+  volume = 1
+  song = 1
+  private finishVoice: Voice | null = null
+  private finishing = false
+  private hiddenFinish = false
+  private retrying = false
+  private releasing = false
   muted = false
   menu = false
+  get menuBlocked() {
+    return this.menu && !this.muted && this.song > 0 && this.bus?.state.status === 'blocked'
+  }
   async init() {
     const api = await runtime('sound')
     this.groups = api.groups
@@ -72,6 +80,7 @@ export class Sound {
     let white = 0
     const noise = () => (white = white * 0.83 + (Math.random() - 0.5) * 0.46)
     await Promise.all([
+      bus.load('wasted', './sfx/wasted-sound.mp3'),
       ...['gear', 'pop0', 'pop1', 'pop2', 'inject', 'nitrous', 'vent'].map((k) =>
         bus.load(k, './sfx/' + k + '.wav'),
       ),
@@ -126,10 +135,50 @@ export class Sound {
     const music = this.menu && !document.hidden && this.song > 0
     document.body.classList.toggle('silent', this.muted || !music)
   }
-  silence(pauseRadio = true) {
+  transport(menu: boolean, retry = false) {
+    this.stopFinish()
+    this.retrying = retry
+    this.menu = menu
+    // The same Vice FM voice runs across menus, loading and driving.
+    this.silence(false)
+    this.apply()
+  }
+  finish() {
+    this.silence(true, 0)
+    this.finishing = true
+    this.finishVoice =
+      this.bus?.play('wasted', { group: this.groups.effects, priority: 'high', volume: 0.91 }) ?? null
+  }
+  stopFinish() {
+    this.stopSting()
+    this.finishing = false
+  }
+  stopSting() {
+    if (this.finishVoice && this.bus) {
+      this.bus.volume(this.finishVoice, 0, 0)
+      this.bus.stop(this.finishVoice, 0)
+      this.releasing = true
+    }
+    this.finishVoice = null
+    this.hiddenFinish = false
+  }
+  visibility() {
+    if (document.hidden) {
+      this.radio.pause()
+      if (this.finishVoice) {
+        this.bus?.pause(this.finishVoice)
+        this.hiddenFinish = true
+      }
+    } else if (this.hiddenFinish && this.finishVoice) {
+      this.bus?.resume(this.finishVoice)
+      this.hiddenFinish = false
+    }
+    this.apply()
+  }
+  silence(pauseRadio = true, fade = 0.05) {
     if (pauseRadio) this.radio.pause()
     if (!this.bus) return
-    this.bus.stop(this.groups.effects, 0.05)
+    this.bus.stop(this.groups.effects, fade)
     this.motor = this.wind = this.jet = null
     this.streams.clear()
   }
@@ -233,7 +282,18 @@ export class Sound {
     this.wind = b.play('air', { volume: 0, loop: true, treble: 1440 })
   }
   frame(dt: number) {
-    if (this.ready && this.menu) this.radio.menu(this.song)
+    // The worklet acknowledges stop on a later audio quantum. Wait for
+    // that acknowledgement before resuming the station.
+    if (this.releasing) this.releasing = !!this.bus?.voices().some((v) => v.file === 'wasted' && v.heard)
+    if (this.ready && !document.hidden && !this.releasing) {
+      if (this.menu) this.radio.cruise(this.song)
+      else if (this.finishing || this.retrying) {
+        if (!this.finishVoice || !this.bus?.playing(this.finishVoice)) {
+          this.finishVoice = null
+          this.radio.cruise()
+        }
+      }
+    }
     this.bus?.update(dt)
   }
   update(r: Race, ear: Ear, route?: ReturnType<typeof routeAt>) {
@@ -241,7 +301,7 @@ export class Sound {
     if (!b) return
     if (!this.motor) this.start(r.car)
     this.radio.update(r)
-    b.listen(ear, route ? route.rotate([r.x, 1, 0]) : [r.x, 1, 0])
+    b.listen(ear, route ? route.tangent([r.x, 1, 0]) : [r.x, 1, 0])
     const v = r.speed / 100
     const p60 = r.car.id === 'm3gtr'
     // Preserve intake sound through the torque cut. Ease back onto load

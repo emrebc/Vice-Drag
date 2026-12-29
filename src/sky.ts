@@ -49,8 +49,8 @@ export function midnight(): SkyPixels {
       let r = 0.006 + 0.09 * hi + 0.205 * cloud * horizon + halo + moon + star
       let g = 0.008 + 0.037 * horizon + 0.058 * cloud + halo * 0.82 + moon * 0.81 + star
       let b = 0.034 + 0.16 * horizon + 0.138 * cloud + halo * 1.1 + moon * 0.63 + star
-      if (h < 0.04 + noise(Math.floor(a * 56), 61) * 0.078 && h > -0.02) {
-        const lit = fract(a * 137) > 0.62 && fract(h * 124) > 0.57 && noise(x, y) > 0.53 ? 0.23 : 0
+      if (h < 0.008 + noise(Math.floor(a * 56), 61) * 0.026 && h > -0.02) {
+        const lit = fract(a * 137) > 0.62 && fract(h * 124) > 0.57 && noise(x, y) > 0.53 ? 0.15 : 0
         r = 0.034 + lit
         g = 0.033 + 0.54 * lit
         b = 0.085 + 0.45 * lit

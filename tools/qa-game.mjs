@@ -158,6 +158,7 @@ async function desktop() {
     await wait(615)
   }
   await p.keyboard.up('w')
+  if (await el('body.impact').isVisible()) await el('#panel .dataRow').waitFor()
   if (await el('#panel .dataRow').isVisible()) {
     await capture('finished')
     report.finalRows = await p.locator('.dataRow').allTextContents()
@@ -178,7 +179,7 @@ async function desktop() {
   await click('start')
   await road()
   await key('Enter')
-  await p.waitForSelector('#opening', {state:'hidden'})
+  await p.waitForSelector('#opening', { state: 'hidden' })
   await p.keyboard.down('ArrowUp')
   await wait(3600)
   await p.keyboard.up('ArrowUp')
@@ -251,7 +252,7 @@ async function mobile() {
   assert.equal(d.landscape.mode, 1)
   assert.equal(d.fingers.mode, 0)
   assert.ok(d.fingers.x > 0 && d.fingers.gas > 0.9)
-  assert.ok(d.phoneGarage.voices.filter(([file]) => /^fm[1-5]$/.test(file)).length === 1)
+  assert.ok(d.phoneGarage.voices.filter(([file]) => /^fm[1-7]$/.test(file)).length === 1)
   assert.equal(d.phonePause.heard, 0)
   assert.ok(d.silent.mute && d.silent.heard === 0)
   assert.ok(!d.restored.mute && d.restored.heard > 0)

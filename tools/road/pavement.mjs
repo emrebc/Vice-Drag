@@ -66,7 +66,6 @@ export async function pavement() {
     const warmZ = 0.39,
       coldZ = 0.35,
       drenched = 0.39
-    const bridgeCut = bell((d - 2.92) / 0.045)
     const shoulderGroove = smooth((0.145 - Math.abs((d % 0.6) - 0.3)) / 0.037)
     for (let i = 0; i < W; i++) {
       const u = (i + 0.5) / W,
@@ -81,7 +80,8 @@ export async function pavement() {
         scars = value(u, v, 152, 218) - 0.5
       const longitudinal = value(u, v, 510, 13) - 0.5
       const n =
-        ((i * 5 + 110 * warp + 29 * slab + 4096) & 4095) + 4096 * ((j * 5 + 91 * slab + 60 * warp + 4096) & 4095)
+        ((i * 5 + 110 * warp + 29 * slab + 4096) & 4095) +
+        4096 * ((j * 5 + 91 * slab + 60 * warp + 4096) & 4095)
       const b = ((i * 2 + 170 * warp + 4096) & 4095) + 4096 * ((j * 2 + 117 * slab + 4096) & 4095)
       const stone = (aggregate[n] - 129) * 0.41 + (aggregate[b] - 129) * 0.27 + (relief[n] - 102) * 0.15
       const gravel = (aerial[adr] - 98) * 0.76 + stone
@@ -97,7 +97,8 @@ export async function pavement() {
         ((j * 2 + laneN * 401 + 2048) & 2047) +
         2048 * (Math.floor((lane / 3.8 + 0.5) * 672 + 962 + 6 * warp + 1.5 * chips) & 2047)
       const rut = road[t] - 55
-      const wheel = Math.abs(lane + 0.027 * Math.sin(4 * x + (d * tau) / 12) + 0.148 * slab + 0.024 * warp) - 0.784
+      const wheel =
+        Math.abs(lane + 0.027 * Math.sin(4 * x + (d * tau) / 12) + 0.148 * slab + 0.024 * warp) - 0.784
       const weighted = bell(wheel / 0.282),
         tracks = weighted + 0.41 * bell(wheel / 0.123)
       const wear = smooth(0.62 + 0.28 * slab + longitudinal * 0.78 + 0.29 * warp + chips * 0.25)
@@ -110,10 +111,11 @@ export async function pavement() {
       const patched = Math.max(Math.abs(x + 3.48 + turn) - 1.591, Math.abs(d - 17.85 + turn) - 2.67)
       const repair = smooth(-patched / 0.062)
       const split0 = bell(split / 0.022) * (0.44 + 0.52 * slab)
-      const seal = split0 + bell(patched / 0.046) * 0.7 + bridgeCut * 0.22
+      const seal = split0 + bell(patched / 0.046) * 0.7
       const roughShoulder = bell((ax - 10.89) / 0.067)
       const streak = Math.abs(x + 0.08 + Math.sin(tau * v) * 0.271 + turn * 0.25) - 0.814
-      const streaks = bell(streak / 0.103) * smooth((d - 2) / 5) * smooth((23 - d) / 8) * (0.15 + 0.22 * longitudinal)
+      const streaks =
+        bell(streak / 0.103) * smooth((d - 2) / 5) * smooth((23 - d) / 8) * (0.15 + 0.22 * longitudinal)
       const damp = smooth(
         0.32 -
           0.29 * pit -
@@ -141,7 +143,14 @@ export async function pavement() {
           ? smooth((0.116 - edge) / 0.015)
           : smooth((0.084 - lineDist) / 0.017) * smooth((1.55 - dash + g * 0.05 + warp * 0.03) / 0.037)
       const flake = smooth(
-        (0.71 + gravel * 0.015 + scars * 0.17 + chips * 0.92 + pit * 0.42 + warp * 0.28 + longitudinal * 0.35) * 1.42,
+        (0.71 +
+          gravel * 0.015 +
+          scars * 0.17 +
+          chips * 0.92 +
+          pit * 0.42 +
+          warp * 0.28 +
+          longitudinal * 0.35) *
+          1.42,
       )
       const paint = stripe * (0.19 + 0.81 * flake)
       const amber = warmZ * bell((x + 7.35) / 4.2),
@@ -162,7 +171,9 @@ export async function pavement() {
       const dark = fresh * (0.858 + 0.06 * slab)
       const k = paint * (130 + g * 27 + stone * 0.5 + amber * 14 + teal * 17)
       const s = dark * (1 - 0.44 * paint)
-      base[off] = byte(s * (common + amber * 66 + teal * 4 + hot * 70 + ice * 9 + (x < 0 ? 52 : 7) * neon) + k * 1.13)
+      base[off] = byte(
+        s * (common + amber * 66 + teal * 4 + hot * 70 + ice * 9 + (x < 0 ? 52 : 7) * neon) + k * 1.13,
+      )
       base[off + 1] = byte(
         s * (common + 2 + amber * 40 + teal * 39 + hot * 42 + ice * 58 + (x < 0 ? 7 : 36) * neon) +
           k * (left ? 0.72 : 1.14),
@@ -175,22 +186,34 @@ export async function pavement() {
       // give different reflection lobes under each passing light.
       const roughness = (rough[n] - 237) * 1.15 + (arough[adr] - 198) * 0.69 + (relief[n] - 102) * 0.29
       const reliefStrength = (0.89 - 0.52 * damp) * (1 - 0.57 * paint) * (1 - 0.3 * repair)
-      const nx = ((norm[n * 3] - 128) * 0.85 + (norm[b * 3] - 128) * 0.54 + scars * 9 + warp * 8) * reliefStrength
+      const nx =
+        ((norm[n * 3] - 128) * 0.85 + (norm[b * 3] - 128) * 0.54 + scars * 9 + warp * 8) * reliefStrength
       const ny =
-        ((norm[n * 3 + 1] - 128) * 0.85 + (norm[b * 3 + 1] - 128) * 0.54 + chips * 9 + slab * 7) * reliefStrength +
+        ((norm[n * 3 + 1] - 128) * 0.85 + (norm[b * 3 + 1] - 128) * 0.54 + chips * 9 + slab * 7) *
+          reliefStrength +
         17 * Math.sin(((d % 0.6) - 0.3) * 14) * groove
       orm[off] = 255
       orm[off + 1] = byte(
         Math.max(
           52,
-          152 + roughness - 68 * damp + 11 * warp + 9 * slab - 18 * polished - 28 * seal + 16 * repair + 26 * paint,
+          152 +
+            roughness -
+            68 * damp +
+            11 * warp +
+            9 * slab -
+            18 * polished -
+            28 * seal +
+            16 * repair +
+            26 * paint,
         ),
       )
       orm[off + 2] = 0
       nrm[off] = byte(128 + nx)
       nrm[off + 1] = byte(128 + ny)
       nrm[off + 2] = byte(128 + Math.sqrt(Math.max(0, 127 * 127 - sqr(nx) - sqr(ny))))
-      const l = byte(dark * (27 + micro * 0.8 + 42 * amber + 48 * teal + shine * 42) + paint * (left ? 95 : 157))
+      const l = byte(
+        dark * (27 + micro * 0.8 + 42 * amber + 48 * teal + shine * 42) + paint * (left ? 95 : 157),
+      )
       glow[off] = glow[off + 1] = glow[off + 2] = l
     }
   }

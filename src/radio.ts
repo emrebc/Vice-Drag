@@ -33,12 +33,13 @@ export class Radio {
   private request = 0
   private queue = shuffleStation()
   private cache = new Map<number, Promise<boolean>>()
-  onTitle?: (name: string) => void
-  volume = 0.35
+  volume = 1
+  name = ''
   custom = false
   title = ''
   message = ''
   pending = false
+  onTitle?: (name: string) => void
   onChange?: () => void
   async init(bus: Sounds, master: Group) {
     this.bus = bus
@@ -145,6 +146,7 @@ export class Radio {
       this.slot = key
       this.custom = !!file
       this.title = title
+      this.name = name
       this.onTitle?.(name)
       if (save)
         await localStation(file).catch(() => {
@@ -168,16 +170,19 @@ export class Radio {
       this.paused = true
     }
   }
-  menu(volume: number) {
-    this.mix(0.65 * volume)
+  get onAir() {
+    return !!this.voice && !this.paused && !!this.bus?.playing(this.voice)
+  }
+  cruise(level = this.volume) {
+    this.mix(level * 0.65 * (this.custom ? 0.54 : 0.98))
   }
   update(g: Race) {
     // Reduce the radio under full load and again under nitrous. Keep the
     // same playhead through mute, pauses, a restart or changing cars.
     const level = this.custom ? 0.54 - 0.22 * g.gas : 0.98 - 0.19 * g.gas
-    // Preserve the previous mix at the default 65% effects setting.
+    // The effects and radio faders are independent. Reserve headroom for engine transients.
     const gain = this.volume * 0.65 * level * (g.boosting ? 0.72 : 1)
-    this.mix(g.t > 0 ? gain : 0)
+    this.mix(gain)
   }
   private mix(gain: number) {
     const b = this.bus,

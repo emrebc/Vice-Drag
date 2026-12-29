@@ -35,7 +35,7 @@ try {
     const g = new Race(tune(f.players[0]), f.traffic, 97)
     await v.select(g.car)
     await v.road(g, () => {})
-    v.motion = false
+    v.motion = true
     v.speedBlur = false
     const r = v.r
     g.speed = 48
@@ -74,19 +74,27 @@ try {
         samples,
       }
     }
-    window.capture = async (d, mode) => {
+    window.capture = async (d, mode, profile) => {
       g.dist = d - 36
       g.t = d / 48
       v.mode = mode
       r.resetHistory()
       for (let j = 0; j < 9; j++) {
         v.play(g, 1 / 60)
+        if (profile) {
+          // Inspection camera only. Keep the game limited to two driving views.
+          r.camera.position = [86, 7, -18]
+          r.camera.target = [0, -7, -104]
+          r.camera.fov = 0.718
+        }
         r.render(1 / 60)
         await new Promise(requestAnimationFrame)
       }
       return {
         d,
         mode,
+        profile,
+        camera: [r.camera.position.x, r.camera.position.y, r.camera.position.z],
         draws: r.stats.scene.draws,
         memory: r.stats.memory,
         textures: r.stats.scene.textureBytes,
@@ -130,7 +138,10 @@ try {
         '3375',
         '3484h',
       ]) {
-    const frame = await page.evaluate((x) => window.capture(parseInt(x), Number(x.endsWith('h'))), raw)
+    const frame = await page.evaluate(
+      (x) => window.capture(parseInt(x), Number(x.endsWith('h')), x.endsWith('s')),
+      raw,
+    )
     results.push(frame)
     console.log(raw, frame.draws, frame.memory, frame.textures)
     await page.screenshot({ path: folder + raw + '.jpg', quality: 97 })
@@ -142,9 +153,10 @@ try {
       [960, 2200, 0],
       [2240, 3540, 0],
       [2240, 3540, 1],
-      [3264, 4224, 0],
-      [3264, 4224, 1],
+      [3264, 5376, 0],
+      [3264, 5376, 1],
     ]) {
+      if (process.env.SWEEP === 'bridge' && a !== 3264) continue
       const row = await page.evaluate(([a, b, m]) => window.sweep(a, b, m), [a, b, mode])
       rows.push(row)
       const { samples, ...summary } = row

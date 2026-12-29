@@ -8,9 +8,15 @@
     />
     <meta name="theme-color" content="#06091b" />
     <title>VICE DRAG • Gece Sürüşü</title>
-    <meta name="description" content="15 otomobilden birini seç, sahil yolunda trafiğin arasından geç ve en iyi skorunu yakala." />
+    <meta
+      name="description"
+      content="15 otomobilden birini seç, sahil yolunda trafiğin arasından geç ve en iyi skorunu yakala."
+    />
     <meta property="og:title" content="Vice Drag • Gece Sürüşü" />
-    <meta property="og:description" content="Beş şeritli sahil yolunda makas at, seri yap ve nitroyu doldur." />
+    <meta
+      property="og:description"
+      content="Beş şeritli sahil yolunda makas at, seri yap ve nitroyu doldur."
+    />
     <meta property="og:image" content="https://vicedrag.emrebc.com/bay.webp" />
     <meta property="og:url" content="https://vicedrag.emrebc.com/" />
     <meta property="og:type" content="website" />
@@ -39,7 +45,11 @@
       </div>
       <div class="track">
         <span class="eq"><i></i><i></i><i></i><i></i><i></i></span>
-        <div><span id="nowPlaying">VICE FM</span><small>VICE FM &nbsp; / &nbsp; 98.6</small></div>
+        <div>
+          <span id="nowPlaying">VICE FM</span>
+          <small>VICE FM &nbsp; / &nbsp; 98.6</small>
+          <small class="soundHint" role="status">SES İÇİN <span>BOŞLUK TUŞUNA BAS</span><span>DOKUN</span></small>
+        </div>
       </div>
     </main>
     <div id="garage" class="page">
@@ -90,6 +100,17 @@
     <div id="hud" class="page">
       <canvas id="nitro" width="960" height="540" hidden aria-hidden="true"></canvas>
       <div id="count"></div>
+      <div class="track" id="onAir" role="status" aria-live="polite">
+        <span class="eq"><i></i><i></i><i></i><i></i><i></i></span>
+        <div><strong></strong><small>VICE FM &nbsp; / &nbsp; 98.6</small></div>
+      </div>
+      <div id="lastImpact">
+        <div class="impactTitle"><span>VICE BAY &nbsp; / &nbsp; I-95</span><strong>SÜRÜŞ BİTTİ</strong></div>
+        <div class="impactActions">
+          <button data-action="results">SONUÇLAR</button>
+          <button data-action="retry">TEKRAR GAZLA <svg data-i="right"></svg></button>
+        </div>
+      </div>
       <div id="opening">
         <div class="filmTitle">
           <div><i></i> OCEAN DRIVE &nbsp; / &nbsp; 02:17</div>
@@ -152,8 +173,9 @@
       <div class="dialog"><div id="panel"></div></div>
     </div>
     <div class="utility">
+      <span id="screenMessage" role="status"></span>
       <button class="circle" data-action="sound" aria-label="Ses"><svg data-i="sound"></svg></button
-      ><button class="circle" data-action="fullscreen" aria-label="Tam ekran">
+      ><button class="circle" data-action="fullscreen" aria-label="Tam ekran" title="Tam ekran">
         <svg data-i="full"></svg>
       </button>
     </div>

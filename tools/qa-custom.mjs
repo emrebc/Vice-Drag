@@ -42,7 +42,7 @@ try {
       return {
         id: v.selected.id,
         base: v.driver.model.material('paint').base,
-        lights: v.pool.visible,
+        lights: v.preset > 0,
         draws: v.r.stats.scene.draws,
         gap: Math.round(rect('#customize').top - rect('#data').bottom),
         car: document.querySelector('#dots .active').dataset.id,
@@ -116,7 +116,7 @@ try {
       () =>
         !document.body.classList.contains('opening') &&
         window.vd.game.warmTime < 3 &&
-        window.vd.view.pool.visible,
+        window.vd.view.preset > 0,
     ),
   )
   console.log('reload, pause, resume and skip OK')

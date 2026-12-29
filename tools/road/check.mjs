@@ -42,7 +42,7 @@ for (const name of files) {
     }
   inspectSigns(name, root)
   if (name === 'deck') {
-    await inspectDeck(root)
+    await inspectDeck(root, (await io.read('public/road/walls.glb')).getRoot())
     assert.equal(minZ, -192)
     assert(Math.abs(maxZ) < 1e-5)
   }
@@ -126,7 +126,9 @@ try {
         }
       }
       const [deck, ...landmarks] = models
-      for (let j = 0; j < Math.max(1, landmarks.length); j++) renderer.spawn(deck, { position: [0, 0, -192 * j] })
+      const walls = await renderer.load('/road/walls.glb')
+      for (let j = 0; j < Math.max(1, landmarks.length); j++)
+        for (const m of [deck, walls]) renderer.spawn(m, { position: [0, 0, -192 * j] })
       landmarks.forEach((m, i) => renderer.spawn(m, { position: [0, 0, -192 * i] }))
       window.lamps = lights.map((l) => renderer.addLight(l))
       renderer.camera.position = [0, 2.4, -1]
@@ -145,7 +147,9 @@ try {
     },
   )
   await page.waitForFunction(() => window.framesDrawn > 7)
-  const places = process.env.PLACES ? process.env.PLACES.split(',').map(Number) : [1, 36, 192, 384, 576, 768, 1005]
+  const places = process.env.PLACES
+    ? process.env.PLACES.split(',').map(Number)
+    : [1, 36, 192, 384, 576, 768, 1005]
   for (const z of places) {
     await page.evaluate(
       ({ z, lights }) => {

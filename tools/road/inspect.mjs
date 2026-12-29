@@ -71,8 +71,8 @@ export function inspectSigns(id, root) {
   }
 }
 
-export async function inspectDeck(root) {
-  const primitives = root.listMeshes()[0].listPrimitives()
+export async function inspectDeck(root, walls) {
+  const primitives = [...root.listMeshes(), ...walls.listMeshes()].flatMap((m) => m.listPrimitives())
   const byName = (n) => primitives.find((p) => p.getMaterial().getName() === n)
   // Keep the low barrier markers. Reject lenses, painted housings and rubber
   // bases in the 9 cm below the normal clearance test, including the shoulders.
@@ -95,11 +95,7 @@ export async function inspectDeck(root) {
     const xyz = p.getAttribute('POSITION').getArray()
     for (let i = 0; i < xyz.length; i += 3) {
       if (Math.abs(xyz[i]) > 9.7 || xyz[i + 1] <= 0 || xyz[i + 1] >= 0.09) continue
-      const d = -xyz[i + 2]
-      assert(
-        [25, 89, 153].some((z) => Math.abs(z - d) < 0.06),
-        'Unexpected low road geometry at ' + xyz.slice(i, i + 3),
-      )
+      assert.fail('Unexpected low road geometry at ' + xyz.slice(i, i + 3))
     }
   }
   for (const type of ['Sodium', 'Mercury']) {
@@ -134,20 +130,22 @@ export async function inspectDeck(root) {
     uvs = pavement.getAttribute('TEXCOORD_0').getArray()
   const colors = pavement.getAttribute('COLOR_0').getArray()
   const row = 37,
-    tileSize = row * 17
+    intervals = 32,
+    tileSize = row * (intervals + 1)
+  assert.equal(pavement.getIndices().getCount() / 3, 8 * (row - 1) * intervals * 2)
   assert.equal(positions.length, 8 * tileSize * 3)
   for (let i = 0; i < positions.length / 3; i++) {
     const x = positions[i * 3],
       z = positions[i * 3 + 2]
     assert(Math.abs(x - 22.8 * ((i % row) / (row - 1) - 0.5)) < 1e-5)
     assert.equal(positions[i * 3 + 1], 0)
-    const line = Math.floor(i / row) % 17
-    assert.equal(z, -24 * (Math.floor(i / tileSize) + line / 16))
-    if (Math.abs(x / 3.8 - Math.round(x / 3.8)) > 0.39 || line === 16 || line === 0) {
+    const line = Math.floor(i / row) % (intervals + 1)
+    assert.equal(z, -24 * (Math.floor(i / tileSize) + line / intervals))
+    if (Math.abs(x / 3.8 - Math.round(x / 3.8)) > 0.39 || line === intervals || line === 0) {
       assert(Math.abs(uvs[i * 2] - (x / 22.8 + 0.5)) < 1e-5)
-      assert(Math.abs(uvs[i * 2 + 1] - (1 - line / 16)) < 1e-5)
+      assert(Math.abs(uvs[i * 2 + 1] - (1 - line / intervals)) < 1e-5)
     }
-    if (line === 16) {
+    if (line === intervals) {
       const next = (i + row) % (8 * tileSize)
       for (let k = 0; k < 4; k++) assert.equal(colors[4 * i + k], colors[4 * next + k])
     }
@@ -155,7 +153,9 @@ export async function inspectDeck(root) {
   const {
     data,
     info: { width, height, channels },
-  } = await sharp(pavement.getMaterial().getBaseColorTexture().getImage()).raw().toBuffer({ resolveWithObject: true })
+  } = await sharp(pavement.getMaterial().getBaseColorTexture().getImage())
+    .raw()
+    .toBuffer({ resolveWithObject: true })
   assert.equal(width, 4096)
   assert.equal(height, 4096)
   const patch = (x, z) => {
@@ -169,7 +169,10 @@ export async function inspectDeck(root) {
   }
   for (let d = 7; d < 24; d += 12) {
     for (const x of [-5.7, -1.9, 1.9, 5.7])
-      assert(patch(x, d)[1] > patch(x, d + 3)[1] + 62, 'lane paint should be bright in the middle of a stripe')
+      assert(
+        patch(x, d)[1] > patch(x, d + 3)[1] + 62,
+        'lane paint should be bright in the middle of a stripe',
+      )
     const left = patch(-9.5, d),
       right = patch(9.5, d)
     assert(left[0] > left[2] + 58 && right[2] > 154, 'left yellow and right white shoulder markings')

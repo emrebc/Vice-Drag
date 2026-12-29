@@ -2,13 +2,23 @@ import sharp from 'sharp'
 import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const path = '.local/xenon/' + (process.env.TURN || 'old') + '/'
-const source = async (mode) =>
-  sharp(path + 'map-' + mode + '.png')
+// BEFORE compares two captured builds. Without it, use the original
+// calibration in qa-xenon for the comparison.
+const reference = process.env.BEFORE ? '.local/xenon/' + process.env.BEFORE + '/' : path
+const previous = process.env.BEFORE ? 'new' : 'old'
+const source = async (dir, mode) =>
+  sharp(dir + 'map-' + mode + '.png')
     .removeAlpha()
     .raw()
     .toBuffer()
-const [off, old, now] = await Promise.all(['off', 'old', 'new'].map(source))
-const metadata = JSON.parse(readFileSync(path + 'beams.json'))
+const [off, now, oldOff, old] = await Promise.all([
+  source(path, 'off'),
+  source(path, 'new'),
+  source(reference, 'off'),
+  source(reference, previous),
+])
+const beam = (dir, mode) =>
+  JSON.parse(readFileSync(dir + 'beams.json')).find((f) => f.pose === 'map' && f.mode === mode).beam[2]
 // Fixed 90 degree vertical FOV and 14 m vertical height, in QA only.
 // Threshold is in screenshot luma (8 bit), not lux. Bin across 25 cm tiles
 // to suppress grain from the wet-asphalt normal map and temporal dithering.
@@ -17,7 +27,7 @@ function read(img, x, z) {
   const i = (Math.round(405 + (14.5 - z) * ppm) * 1440 + Math.round(720 + x * ppm)) * 3
   return 0.2126 * img[i] + 0.7152 * img[i + 1] + 0.0722 * img[i + 2]
 }
-function measure(img) {
+function measure(img, off) {
   let area = 0,
     center = 0,
     adjacent = 0
@@ -49,10 +59,16 @@ function measure(img) {
   }
   return { area, center, adjacent, widths }
 }
-const data = { old: measure(old), new: measure(now), intensity: metadata[2].beam[2] / metadata[1].beam[2] }
+const data = {
+  old: measure(old, oldOff),
+  new: measure(now, off),
+  intensity: beam(path, 'new') / beam(reference, previous),
+}
 console.log(data)
 writeFileSync(path + 'coverage.json', JSON.stringify(data, null, 2))
 assert.ok(data.new.area > data.old.area)
 assert.ok(data.new.center >= data.old.center * 0.99)
 assert.ok(data.new.adjacent > data.old.adjacent)
-assert.ok(Math.abs(data.intensity - 1.12) < 0.001)
+assert.ok(data.new.widths[10] > data.old.widths[10])
+assert.ok(data.intensity > 1)
+assert.ok(Math.abs(beam(path, 'new') / 435 - 1.28) < 0.001)

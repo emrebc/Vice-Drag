@@ -7,7 +7,7 @@ function close(a: number, b: number, tolerance = 1e-6) {
 }
 test('existing city, right arc, straight underpass, left arc and the next city', () => {
   assert.equal(cityEnd, 2304)
-  assert.equal(circuit, 4224)
+  assert.equal(circuit, 5376)
   assert.deepEqual(
     Array.from({ length: 12 }, (_, i) => sector(i * tile - 36)),
     [0, 1, 2, 3, 1, 0, 2, 1, 3, 2, 0, 3],
@@ -17,11 +17,11 @@ test('existing city, right arc, straight underpass, left arc and the next city',
     assert.equal(sector(d - 36 - 0.001), 3)
     assert.equal(sector(d - 36), 4)
     assert.equal(sector(d + 5 * tile - 36), 5)
-    assert.equal(sector(d + 9 * tile - 36), 6)
-    assert.equal(sector(d + 10 * tile - 36), 0)
+    assert.equal(sector(d + 15 * tile - 36), 6)
+    assert.equal(sector(d + 16 * tile - 36), 0)
     const at = routeAt(d)
     let yaw = 0
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 16; i++) {
       assert.equal(block(d / tile + i), i)
       const end = at((i + 1) * tile)
       close(yaw - end.yaw, Math.asin(bendAt(d / tile + i)))
@@ -35,7 +35,7 @@ test('existing city, right arc, straight underpass, left arc and the next city',
       close(mid(offset).x, 0)
       close(mid(offset).z, -offset)
     }
-    assert.equal(block(d / tile + 10), -1)
+    assert.equal(block(d / tile + 16), -1)
   }
 })
 test('lane widths and forward velocities are continuous along both arcs, seams and beyond the first lap', () => {

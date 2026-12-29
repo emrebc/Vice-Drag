@@ -1,3 +1,4 @@
+import { Broadcast } from './broadcast.ts'
 import { bodyPaints, neons, finishFor, type Finish } from './finish.ts'
 import { showCards, showFinish, centerCard } from './garage.ts'
 import { openingSeconds } from './opening.ts'
@@ -7,9 +8,13 @@ import { Race, tune, step, type Catalog } from './race.ts'
 import { View } from './view'
 import { el, glyphs, num, hud, notice, detailedGauges, setGauges } from './hud'
 import { InputState } from './input'
+import { setupFullscreen } from './fullscreen.ts'
 import { Sound } from './audio'
 import { runtime, collisionWorld } from './runtime'
 import type { Settings } from 'raysynapse/save'
+const broadcast = new Broadcast()
+let impactTime = 0,
+  newRecord = false
 const sound = new Sound(),
   view = new View(),
   input = new InputState()
@@ -23,8 +28,6 @@ let fleet: Catalog,
   modal = '',
   playing = false,
   countdown = 0,
-  sampleTime = 0,
-  sampleFrames = 0,
   acc = 0,
   last = 0
 const finishes: Record<string, Finish> = {}
@@ -50,6 +53,7 @@ const save = () => {
       motion: view.motion,
       speedBlur: view.speedBlur,
       mode: view.mode,
+      soundDefaults: 2,
       volume: sound.volume,
       song: sound.song,
       radio: sound.radio.volume,
@@ -71,10 +75,13 @@ try {
   view.quality = data.quality ?? (matchMedia('(pointer:coarse)').matches ? 'low' : 'high')
   view.motion = data.motion ?? !matchMedia('(prefers-reduced-motion)').matches
   view.speedBlur = data.speedBlur ?? !matchMedia('(prefers-reduced-motion)').matches
-  sound.song = data.song ?? sound.song
-  sound.radio.volume = data.radio ?? sound.radio.volume
+  // Upgrade only untouched legacy defaults, keeping explicit volume preferences.
+  const fader = (value: unknown, old: number) =>
+    typeof value !== 'number' || (!data.soundDefaults && value === old) ? 1 : Math.max(0, Math.min(1, value))
+  sound.song = fader(data.song, 0.43)
+  sound.radio.volume = fader(data.radio, 0.35)
   setGauges(data.detailedGauges ?? false)
-  sound.volume = data.volume ?? sound.volume
+  sound.volume = fader(data.volume, 0.65)
   sound.muted = data.muted ?? false
 } catch {}
 sound.radio.onTitle = (name) => {
@@ -96,11 +103,22 @@ function icon() {
 }
 icon()
 el('#best').textContent = num(best)
-const gameLayers = document.querySelectorAll<HTMLElement>('.page,.utility')
+const gameLayers = document.querySelectorAll<HTMLElement>('.page')
+const utility = el('.utility')
+const fullscreen = setupFullscreen(
+  el<HTMLButtonElement>('[data-action=fullscreen]'),
+  el('#screenMessage'),
+  () => {
+    if (playing) pause()
+  },
+)
 function modalState(open: boolean) {
   const focused = document.activeElement
   if (!open && focused instanceof HTMLElement && panel.contains(focused)) focused.blur()
   for (const layer of gameLayers) layer.inert = open
+  // The corner control stays reachable inside the active dialog's focus scope.
+  const parent = open ? overlay : document.body
+  if (utility.parentElement !== parent) parent.append(utility)
   overlay.hidden = !open
 }
 function finishOpening() {
@@ -108,6 +126,10 @@ function finishOpening() {
   document.body.classList.remove('opening', 'pullback')
 }
 function screen(next: typeof active) {
+  const retry = next === 'load' && active === 'race'
+  impactTime = 0
+  broadcast.reset()
+  document.body.classList.remove('impact', 'scorecard')
   finishOpening()
   document.body.dataset.screen = active = next
   input.clear()
@@ -115,10 +137,7 @@ function screen(next: typeof active) {
   modal = ''
   playing = false
   ;(document.activeElement as HTMLElement)?.blur()
-  // Navigation inside the menu must never interrupt the station.
-  sound.silence(next === 'race' || !sound.menu)
-  sound.menu = next !== 'race'
-  sound.apply()
+  sound.transport(next !== 'race' && !retry, retry)
 }
 const button = (what: string, name: string, big = false) =>
   '<button class="' +
@@ -160,6 +179,7 @@ function options() {
     'AYARLAR',
     `
  <label>Görüntü kalitesi<select id="quality"><option value="high">Yüksek</option><option value="medium">Dengeli</option><option value="low">Performans</option></select></label>
+ <label>Tam ekran<input type="checkbox" id="fullscreen"></label>
  <label>Kamera<select id="cam"><option value="0">Dış kamera</option><option value="1">Kaput kamerası</option></select></label>
  <label>Sürüş jeneriği<input type="checkbox" id="showOpening" ${showOpening ? 'checked' : ''}></label>
  <label>Ek göstergeler<input type="checkbox" id="gauges" ${detailedGauges ? 'checked' : ''}></label>
@@ -175,6 +195,7 @@ function options() {
  <label>Kamera sarsıntısı<input id="motion" type="checkbox" ${view.motion ? 'checked' : ''}></label>
  ` + button('close', 'TAMAM', true),
   )
+  fullscreen.bind(el<HTMLInputElement>('#fullscreen'))
   const quality = el<HTMLSelectElement>('#quality'),
     cam = el<HTMLSelectElement>('#cam')
   quality.value = view.quality
@@ -208,7 +229,8 @@ function options() {
   }
   clear.onclick = () => void radio.select(null)
   refresh()
-  panel.oninput = () => {
+  panel.oninput = (event) => {
+    if (event.target === el('#fullscreen')) return
     showOpening = el<HTMLInputElement>('#showOpening').checked
     setGauges(el<HTMLInputElement>('#gauges').checked)
     radio.volume = el<HTMLInputElement>('#radioVolume').valueAsNumber / 100
@@ -243,6 +265,7 @@ function help() {
  <div class="row">Dış kamera / Kaput <kbd>C</kbd></div>
  <div class="row">Vice FM · Sonraki parça <kbd>N</kbd></div>
  <div class="row">Duraklat <kbd>ESC / P</kbd></div>
+ <div class="row">Tam ekrandan çık <kbd>ESC × 2</kbd></div>
  <p>Oyun kolunda sol çubukla yön ver, RT ile hızlan, LT ile frenle. A nitroyu açar.</p>` +
       button('close', 'ANLADIM', true),
   )
@@ -288,9 +311,19 @@ function record() {
 function over() {
   playing = false
   input.clear()
-  sound.silence()
-  const achieved = game.score > best
+  broadcast.reset()
+  sound.finish()
+  newRecord = game.score > best
   record()
+  impactTime = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0.4 : 1.85
+  document.body.classList.add('impact')
+}
+function results(skip = false) {
+  if (!impactTime) return
+  if (skip) sound.stopSting()
+  impactTime = 0
+  document.body.classList.remove('impact')
+  document.body.classList.add('scorecard')
   const rows = [
     ['Skor', num(game.score)],
     ['Mesafe', (game.dist / 1000).toFixed(2).replace('.', ',') + ' km'],
@@ -300,7 +333,7 @@ function over() {
   ]
   dialog(
     'over',
-    achieved ? 'YENİ REKOR' : 'SÜRÜŞ BİTTİ',
+    newRecord ? 'YENİ REKOR' : 'SÜRÜŞ BİTTİ',
     rows.map(([k, v]) => '<div class="row dataRow">' + k + '<kbd>' + v + '</kbd></div>').join('') +
       button('start', 'TEKRAR GAZLA', true) +
       button('garage', 'ARAÇ DEĞİŞTİR') +
@@ -393,7 +426,7 @@ async function start() {
   game.rollingStart()
   game.onEvent = (e, n, s) => {
     sound.effect(e, n, s)
-    view.fx?.event(game, e, s, n, view.route.rotate)
+    view.fx?.event(game, e, s, n, view.route.tangent)
     notice(e, n)
   }
   await Promise.all([
@@ -402,12 +435,29 @@ async function start() {
     music.then(() => sound.prepare(game.car)),
   ])
   progress(92, 'Farlar ve gölgeler')
-  for (let i = 0; i < 6; i++) {
-    await new Promise(requestAnimationFrame)
-    view.play(game, 0.016, 0, cinematic ? 0 : -1)
+  const frameTimes: number[] = []
+  let at = 0
+  const frames = view.quality === 'high' && view.pixels > 940000 ? 14 : 6
+  for (let i = 0; i < frames; i++) {
+    const now = await new Promise<number>(requestAnimationFrame)
+    if (i >= 5) frameTimes.push(now - at)
+    at = now
+    view.play(game, 0.016, 0, cinematic ? 0.67 : -1)
     view.r.render(0.016)
   }
-  sampleTime = sampleFrames = 0
+  if (frames > 6) {
+    frameTimes.sort((a, b) => a - b)
+    const retained = frameTimes.slice(1, -1)
+    const before = view.pixels
+    view.fitRoad(retained.reduce((a, b) => a + b, 0) / retained.length)
+    if (cinematic || view.pixels !== before)
+      for (let i = 0; i < 4; i++) {
+        if (!i) view.r.camera.cut()
+        await new Promise(requestAnimationFrame)
+        view.play(game, 0.016, 0, cinematic ? 0 : -1)
+        view.r.render(0.016)
+      }
+  }
   progress(100, 'Hazır')
   await new Promise((resolve) => setTimeout(resolve, Math.max(290, 1480 - performance.now() + since)))
   if (modal === 'error') return
@@ -432,6 +482,12 @@ async function action(a: string, id = 0) {
   if (active === 'boot') return
   if (a !== 'sound') unlock()
   switch (a) {
+    case 'results':
+      results(true)
+      return
+    case 'retry':
+      if (impactTime) return start()
+      return
     case 'garage':
       return garage()
     case 'paint':
@@ -481,10 +537,6 @@ async function action(a: string, id = 0) {
       save()
       icon()
       break
-    case 'fullscreen':
-      if (document.fullscreenElement) await document.exitFullscreen()
-      else await document.documentElement.requestFullscreen?.()
-      break
   }
 }
 function camera() {
@@ -503,7 +555,20 @@ document.onclick = (e) => {
   }
 }
 window.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (fullscreen.consume(e) || e.metaKey || e.ctrlKey || e.altKey) return
+  if (impactTime) {
+    if (e.repeat) return
+    if (e.code === 'Escape') doIt('results')
+    else if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault()
+      doIt('retry')
+    }
+    return
+  }
+  if (modal === 'over' && e.code === 'Escape') {
+    sound.stopSting()
+    return
+  }
   if (e.code === 'Escape') {
     if (!e.repeat) doIt(modal ? 'close' : active === 'race' ? 'pause' : active === 'garage' ? 'home' : '')
     return
@@ -511,10 +576,12 @@ window.addEventListener('keydown', (e) => {
   if (modal) {
     if (e.code === 'KeyP' && modal === 'pause' && !e.repeat) doIt('close')
     if (e.code === 'Tab') {
-      const items = panel.querySelectorAll<HTMLElement>('button:not([disabled]),input,select')
+      const items = Array.from(
+        overlay.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled'),
+      ).filter((item) => item.getClientRects().length)
       if (items.length) {
         const edge = e.shiftKey ? items[0] : items[items.length - 1]
-        if (document.activeElement === edge || !panel.contains(document.activeElement)) {
+        if (document.activeElement === edge || !overlay.contains(document.activeElement)) {
           e.preventDefault()
           items[e.shiftKey ? items.length - 1 : 0].focus()
         }
@@ -560,20 +627,20 @@ window.onblur = () => {
   if (playing) pause()
 }
 document.onvisibilitychange = () => {
-  if (document.hidden) {
-    if (playing) pause()
-    sound.silence()
-    sound.apply()
-  } else {
-    sound.menu = active !== 'race'
-    sound.apply()
-  }
+  if (document.hidden && playing) pause()
+  sound.visibility()
 }
 window.addEventListener('pagehide', record)
 const count = el('#count')
 function frame(now: number) {
   try {
-    sound.frame(Math.min(0.1, Math.max(0, (now - last) / 1000)))
+    const delta = Math.min(0.1, Math.max(0, (now - last) / 1000))
+    sound.frame(delta)
+    if (active === 'home') document.body.classList.toggle('audioBlocked', sound.menuBlocked)
+    if (impactTime > 0 && !document.hidden) {
+      if (impactTime <= delta) results()
+      else impactTime -= delta
+    }
     if (active === 'garage' && !go.disabled && !modal) {
       view.pose(now * 0.001)
       view.r.render(Math.min(0.05, (now - last) / 1000))
@@ -584,16 +651,6 @@ function frame(now: number) {
       if (countdown > 0) {
         const before = Math.ceil(countdown / 0.75)
         countdown -= dt
-        // Measure the visible 3D road. During loading the opaque cover can
-        // prevent the browser from presenting the expensive WebGPU frames.
-        if (view.quality === 'high' && view.pixels > 1450000 && countdown < 1.97 && sampleFrames >= 0) {
-          sampleTime += dt
-          sampleFrames++
-          if (sampleTime >= 1.04) {
-            view.fitRoad((1000 * sampleTime) / sampleFrames)
-            sampleFrames = -1
-          }
-        }
         if (opening) {
           if (countdown < 1.5) document.body.classList.add('pullback')
           if (countdown <= 0) {
@@ -622,6 +679,7 @@ function frame(now: number) {
       view.r.render(dt)
       sound.update(game, view.r.camera, view.route)
       hud(game)
+      if (game.t > 0) broadcast.update(sound, dt)
       if (!game.hp) over()
     }
   } catch (e) {

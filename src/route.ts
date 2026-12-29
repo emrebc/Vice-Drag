@@ -5,8 +5,22 @@ export const tile = 192
 const downtown = [0, 1, 2, 3, 1, 0, 2, 1, 3, 2, 0, 3]
 export const cityEnd = downtown.length * tile
 export const bayStart = cityEnd + 5 * tile
-export const bayLength = 4 * tile
+export const bayLength = 10 * tile
 export const circuit = bayStart + bayLength + tile
+// The waterline stays level. Only the carriageway and its supporting
+// structure rise over the shipping channel. Mirrored in parkway.slang.
+export const seaLevel = -5.2
+export const bridgeRise = 16
+export const rampLength = 3 * tile
+export function bridgeHeight(along: number) {
+  const u = Math.min(1, Math.max(0, Math.min(along, bayLength - along) / rampLength))
+  return bridgeRise * u * u * (3 - 2 * u)
+}
+export function bridgeGrade(along: number) {
+  const u = Math.min(along, bayLength - along) / rampLength
+  if (u <= 0 || u >= 1) return 0
+  return ((along < bayLength / 2 ? 1 : -1) * 6 * bridgeRise * u * (1 - u)) / rampLength
+}
 export const areas = [
   'Ocean Drive',
   'Biscayne Bay',
@@ -87,9 +101,28 @@ export type Turn = (p: readonly [number, number, number]) => [number, number, nu
 // the driver. The local frame is useful for camera look-ahead and steering.
 export function routeAt(d: number) {
   const base = absolute(d)
+  const along = mod(d, circuit) - bayStart
+  const height = bridgeHeight(along),
+    pitch = Math.atan(bridgeGrade(along))
+  const cp = Math.cos(pitch),
+    sp = Math.sin(pitch)
+  // Nearby vehicles and lamps use their own elevation, including on
+  // approach to the crest. The player is always at the render origin.
+  const surface = (distance: number) => {
+    const at = mod(d + distance, circuit) - bayStart
+    return { y: bridgeHeight(at) - height, pitch: Math.atan(bridgeGrade(at)) }
+  }
   const c = Math.cos(base.angle),
     s = Math.sin(base.angle)
   const rotate: Turn = ([x, y, z]) => [c * x - s * z, y, s * x + c * z]
+  // Rotate in the same order as the car body, pitch then road heading.
+  const tangent: Turn =
+    pitch === 0
+      ? rotate
+      : ([x, y, z]) => {
+          const forward = y * sp + z * cp
+          return [c * x - s * forward, y * cp - z * sp, s * x + c * forward]
+        }
   const world = (distance: number, lateral = 0): RoadFrame => {
     const p = absolute(d + distance)
     return {
@@ -105,5 +138,5 @@ export function routeAt(d: number) {
       dz = p.z - base.z
     return { x: dx * c + dz * s + lateral * Math.cos(yaw), z: dz * c - dx * s - lateral * Math.sin(yaw), yaw }
   }
-  return Object.assign(local, { rotate, world, yaw: -base.angle })
+  return Object.assign(local, { rotate, tangent, world, surface, height, pitch, yaw: -base.angle })
 }
