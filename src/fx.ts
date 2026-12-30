@@ -32,7 +32,7 @@ export async function effects(renderer: Renderer) {
   })
   const tyres = await tyreSmoke(system)
   const pipes = await exhaust(renderer, system)
-  const ribbons = await tailStreaks(system)
+  const ribbons = await tailStreaks(system, renderer.camera)
   return {
     ribbons,
     smoke: tyres.smoke,

@@ -2,55 +2,85 @@ import type { Turn } from './route.ts'
 import { carPoint } from './carPose.ts'
 import { contours } from './tailContours.ts'
 import type { Particles } from 'raysynapse/particles'
-import type { Vector3Tuple } from 'raysynapse'
+import type { Camera, Vector3Tuple } from 'raysynapse'
 import { clamp, damp, type Race } from './race.ts'
 
-// A trail is the swept shape of the running light. Stamp a diminishing
-// outline across its wake and stretch a softer copy along each guide.
-// Both batches use cuts so there is never a line across two separate LEDs.
-const echoes = [0, 0.128, 0.29, 0.48, 0.69]
+// Draw the outline once, on the lens. Each LED then traces the distance
+// travelled, with no repeated cross-sections in the wake.
+const roundLamps = new Set(['cheetah', 'r34', 'r35', 'ferrari', 'supra'])
 const steps = 4
-// Keep every anchor at the glass. Further back, omit a point only when
-// the straight chord between its neighbours stays within 2 mm in 3D.
-// The distance check in Z preserves the depth of wraparound guides.
-function outline(line: Vector3Tuple[]) {
-  const picks = [0]
-  for (let start = 0; start < line.length - 1;) {
-    let next = start + 1
-    for (let end = next + 1; end <= Math.min(start + 5, line.length - 1); end++) {
-      const a = line[start],
-        b = line[end]
-      const fits = line.slice(start + 1, end).every((p, j) => {
-        const t = (j + 1) / (end - start)
-        return Math.hypot(...p.map((x, axis) => x - a[axis] - (b[axis] - a[axis]) * t)) <= 2
-      })
-      if (!fits) break
-      next = end
-    }
-    picks.push(next)
-    start = next
-  }
-  return picks
-}
-const paths = Object.fromEntries(
-  Object.entries(contours).map(([id, lines]) => [
-    id,
-    lines.map((line) => ({
-      glass: line.map((_, i) => i),
-      echo: outline(line),
-    })),
-  ]),
-)
 const maxPoints = Math.max(...Object.values(contours).map((lines) => lines.flat().length))
-const edgeCapacity = Math.max(
-  ...Object.values(paths).map((lines) =>
-    lines.reduce((count, path) => count + path.glass.length + (echoes.length - 1) * path.echo.length, 0),
-  ),
-)
+
+// Guides use millimetres. Sample spacing determines the ribbon width.
+// Keep the centre of a full-width light bar translucent over the plate.
+function profile(id: string, lines: Vector3Tuple[][]) {
+  const strip = id === 'porsche' || id === 'juniper'
+  const ring = roundLamps.has(id)
+  const xs = lines.flat().map(([x]) => x)
+  const distances = xs.map(Math.abs)
+  const inner = strip ? -Infinity : Math.min(...distances)
+  const outer = Math.max(...distances)
+  return lines.map((line) => {
+    const end = line.length - 1
+    const closed = line[0].every((v, i) => v === line[end][i])
+    const pitch = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]) * 0.001
+    return line.map(([x], k) => {
+      const repeat = closed && k === end
+      if (ring) return { width: pitch * 2.15, weight: 1, gain: 0, repeat }
+      const offset = Math.abs(x)
+      const edge = Math.min(outer - offset, offset - inner)
+      const rim = Math.exp(-((edge / 20) ** 2))
+      const width = 0.05 - 0.014 * rim
+      if (strip) {
+        const weight = 0.21 + 0.79 * clamp((offset - 305) / 300, 0, 1)
+        return { width, weight, gain: weight * (0.064 + 0.35 * rim), repeat }
+      }
+      if (id === 'aventador') {
+        // Each of the three arrows has a tall chevron and a dimmer crossbar.
+        const height = Math.abs(line[0][1] - line[end][1])
+        return { width, weight: 1, gain: 0.06 + 0.14 * clamp(height / 70, 0, 1), repeat }
+      }
+      // Stacked rows project onto the same part of the wake. Split their
+      // energy over roughly one LED spacing, once at load time.
+      const coverage = xs.reduce((sum, other) => sum + Math.exp(-(((x - other) / 24) ** 2)), 0)
+      const gain = (0.16 + 0.64 * rim) / Math.max(coverage, 1.9)
+      return { width, weight: 1, gain, repeat }
+    })
+  })
+}
+const profiles = Object.fromEntries(Object.entries(contours).map(([id, lines]) => [id, profile(id, lines)]))
 type Sample = { distance: number; roots: Vector3Tuple[] }
-export async function tailStreaks(system: Particles) {
+type Plane = (index: number) => Vector3Tuple
+
+// The line of sight crosses more glowing material near the silhouette.
+// Use the actual axis of the wake so the highlight follows a lane change.
+function tubeLight(eye: Vector3Tuple, start: Plane, behind: Plane, first: number, opposite: number) {
+  const a = start(first),
+    b = start(opposite),
+    c = behind(first),
+    d = behind(opposite)
+  const x = (a[0] + b[0]) / 2,
+    y = (a[1] + b[1]) / 2,
+    z = (a[2] + b[2]) / 2
+  const dx = (c[0] + d[0]) / 2 - x,
+    dy = (c[1] + d[1]) / 2 - y,
+    dz = (c[2] + d[2]) / 2 - z
+  const vx = eye[0] - x,
+    vy = eye[1] - y,
+    vz = eye[2] - z
+  const nx = dy * vz - dz * vy,
+    ny = dz * vx - dx * vz,
+    nz = dx * vy - dy * vx
+  const scale = Math.max(0.00001, Math.hypot(nx, ny, nz) * Math.hypot(a[0] - x, a[1] - y, a[2] - z))
+  return ([px, py, pz]: Vector3Tuple) => {
+    const side = Math.min(1, Math.abs((px - x) * nx + (py - y) * ny + (pz - z) * nz) / scale)
+    return 0.06 + 0.092 * side ** 6
+  }
+}
+
+export async function tailStreaks(system: Particles, camera?: Camera) {
   const [edges, glow] = await Promise.all([
-    system.trail({ capacity: edgeCapacity, lifetime: 0.2, brightness: 3.1 }),
+    system.trail({ capacity: maxPoints, lifetime: 0.2, brightness: 3.1 }),
     system.trail({ capacity: maxPoints * (steps + 1), lifetime: 0.2, brightness: 2.2 }),
   ])
   let power = 0
@@ -111,57 +141,28 @@ export async function tailStreaks(system: Particles) {
           ])
         }
       }
-      const strip = id === 'porsche' || id === 'juniper'
-      const ring = id === 'cheetah' || id === 'r34' || id === 'r35' || id === 'ferrari' || id === 'supra'
-      const fade = power * (ring ? 1 : 0.72)
-      // Thin, continuous LED bars light the sides of the wake more than
-      // the middle. Keep the badge and the licence plate legible.
-      const weight = (x: number) => (strip ? 0.24 + 0.76 * clamp((Math.abs(x) - 305) / 300, 0, 1) : 1)
-      for (const u of echoes) {
-        const position = plane(u)
-        let i = 0
-        for (let l = 0; l < lines.length; l++) {
-          const line = lines[l]
-          const path = paths[id][l]
-          for (const j of u === 0 ? path.glass : path.echo) {
-            edges.push(position(i + j), {
-              cut: j === 0,
-              width: (ring ? 0.021 : 0.016) * (1 - 0.46 * u),
-              color: [
-                1,
-                0.011,
-                0.034,
-                fade *
-                  weight(line[j][0]) *
-                  (1 - u) ** 2 *
-                  (u === 0 ? 0.43 : ring ? 0.48 : strip ? 0.33 : 0.46),
-              ],
-            })
-          }
-          i += line.length
-        }
-      }
+      const ring = roundLamps.has(id)
       const planes = Array.from({ length: steps + 1 }, (_, i) => plane(i / steps))
+      const eye = ring ? (camera?.position.toArray() ?? rotate([g.x, 2.87, 7.23])) : undefined
       let i = 0
-      for (const line of lines) {
-        const end = line.length - 1
-        for (let k = 0; k <= end; k++, i++) {
-          // Closed guides repeat their first vertex. Sweep it only once.
-          if (k === end && line[k].every((v, j) => v === line[0][j])) continue
-          const prev = line[Math.max(k - 1, 0)],
-            next = line[Math.min(k + 1, end)]
-          const dx = next[0] - prev[0],
-            dy = next[1] - prev[1]
-          const flank = Math.abs(dy) / Math.max(1, Math.hypot(dx, dy))
-          const cap = !ring && (k === 0 || k === end)
-          const rim = cap ? (strip ? 0.48 : 0.24) : flank ** 5 * (ring ? 0.105 : 0.091)
-          const gain = weight(line[k][0]) * ((ring ? 0.041 : strip ? 0.066 : 0.052) + rim)
+      for (const line of profiles[id]) {
+        const tube = eye && tubeLight(eye, planes[0], planes[steps >> 1], i, i + ((line.length - 1) >> 1))
+        for (let k = 0; k < line.length; k++, i++) {
+          const { width, weight, gain, repeat } = line[k]
+          const anchor = planes[0](i)
+          edges.push(anchor, {
+            cut: k === 0,
+            width: ring ? 0.021 : 0.016,
+            color: [1, 0.011, 0.034, power * weight * (ring ? 0.43 : 0.31)],
+          })
+          if (repeat) continue
+          const energy = power * (tube ? tube(anchor) : gain)
           for (let j = 0; j <= steps; j++) {
             const u = j / steps
-            glow.push(planes[j](i), {
+            glow.push(j === 0 ? anchor : planes[j](i), {
               cut: j === 0,
-              width: (ring ? 0.038 : 0.057) * (1 - 0.52 * u),
-              color: [1, 0.005, 0.038 + 0.046 * u, fade * (1 - u) ** 1.52 * gain],
+              width: width * (1 - (ring ? 0.12 : 0.26) * u),
+              color: [1, 0.01, 0.026 + 0.045 * u, energy * (1 - u) ** 1.48],
             })
           }
         }

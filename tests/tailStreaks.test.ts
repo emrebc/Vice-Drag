@@ -13,6 +13,7 @@ const fleet: Catalog = JSON.parse(readFileSync('public/cars/manifest.json', 'utf
 class Batch {
   capacity: number
   paths: Vector3Tuple[][] = []
+  alpha: number[][] = []
   visible = false
   drawn = 0
   constructor(size: number) {
@@ -20,10 +21,15 @@ class Batch {
   }
   clear() {
     this.paths = []
+    this.alpha = []
     this.drawn = 0
   }
   push(p: Vector3Tuple, { cut, width, color }: { cut: boolean; width: number; color: number[] }) {
-    if (cut) this.paths.push([])
+    if (cut) {
+      this.paths.push([])
+      this.alpha.push([])
+    }
+    this.alpha.at(-1)!.push(color[3])
     assert.ok(p.every(Number.isFinite) && width > 0 && color[3] >= 0 && color[3] <= 1)
     this.paths.at(-1)!.push(p)
     assert.ok(++this.drawn <= this.capacity)
@@ -77,24 +83,55 @@ test('Each lit contour starts on the moving vehicle, on bends and grades, with n
       }
       const lines = contours[car.id]
       const [edges, glow] = batches
-      assert.equal(edges.paths.length % lines.length, 0)
+      assert.equal(edges.paths.length, lines.length, car.id)
       assert.ok(glow.paths.length > 0)
       for (const [i, line] of lines.entries()) {
         const expected = line.map(([x, y, z]) => tangent(carPoint(g, x * 0.001, y * 0.001, z * 0.001)))
         assert.deepEqual(edges.paths[i], expected, car.id)
-        for (let e = lines.length + i; e < edges.paths.length; e += lines.length) {
-          const echo = edges.paths[e]
-          assert.ok(echo.length >= 2 && echo.length <= expected.length)
-          if (['cheetah', 'r34', 'r35', 'ferrari', 'supra'].includes(car.id)) {
-            assert.deepEqual(echo[0], echo.at(-1))
-            assert.ok(echo.length >= 12)
-          }
-        }
       }
       assert.ok(fx.segments > 0)
       fx.frame(g, 1 / 50, false, tangent)
       assert.equal(fx.segments, 0)
     }
+  }
+})
+test('Each lens has one outline and every distinct guide point has a continuous fading trail', async () => {
+  const {
+    fx,
+    batches: [edges, glow],
+  } = await rig()
+  for (const car of fleet.players) {
+    const g = new Race(tune(car), fleet.traffic, 41)
+    g.boosting = true
+    g.speed = 60
+    for (let j = 0; j < 24; j++) {
+      g.dist++
+      fx.frame(g, 1 / 60, true)
+    }
+    const lines = contours[car.id]
+    assert.equal(edges.paths.length, lines.length, car.id)
+    const sources = edges.paths.flatMap((line) =>
+      line[0].every((v, axis) => v === line.at(-1)![axis]) ? line.slice(0, -1) : line,
+    )
+    assert.deepEqual(
+      glow.paths.map((p) => p[0]),
+      sources,
+    )
+    for (const [i, path] of glow.paths.entries()) {
+      const [x, y, z] = sources[i]
+      const alpha = glow.alpha[i]
+      assert.ok(path.at(-1)![2] > z + 2)
+      assert.equal(alpha.at(-1), 0)
+      for (let j = 1; j < path.length; j++) {
+        assert.equal(path[j][0], x)
+        assert.equal(path[j][1], y)
+        assert.ok(path[j][2] > path[j - 1][2])
+        assert.ok(alpha[j] < alpha[j - 1])
+      }
+    }
+    g.boosting = false
+    fx.frame(g, 1 / 60, true)
+    assert.equal(fx.segments, 0)
   }
 })
 test('Travel distance governs length regardless of FPS, frame stalls and hard impacts clear the wake', async () => {

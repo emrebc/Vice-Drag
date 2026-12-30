@@ -115,8 +115,9 @@ export class View {
     const power = x * x * (3 - 2 * x)
     if (power === this.braking) return
     this.braking = power
+    const gain = this.selected?.id === 'cheetah' ? 0.77 : 1.23
     for (const [key, [r, g, b]] of this.emit) {
-      this.driver.model.material(key).emissive = [r * (1 + 1.23 * power), g, b]
+      this.driver.model.material(key).emissive = [r * (1 + gain * power), g, b]
     }
   }
   private ready = false
@@ -280,6 +281,18 @@ export class View {
       if (m.materials.includes('glass') && m.material('glass').blend) m.material('glass').shader = 'glazing'
       for (const tag of ['head', 'tail', 'lens'])
         if (m.materials.includes(tag)) m.material(tag).shader = 'optics'
+      // The Cheetah fills the whole centre of each lamp when braking.
+      // optics.slang reads the metallic channel as the brake mask gain.
+      if (path === 'cars/cheetah.glb') m.material('tail').metallic = 0.21
+      if (path === 'cars/scania.glb' || path === 'cars/scania-far.glb') {
+        // Matte red lenses keep the player's beam from washing out the
+        // open running rings. Leave brake emission independent of the tint.
+        const tail = m.material('tail')
+        tail.base = [0.15, 0.05, 0.05, 1]
+        tail.roughness = 1
+        tail.reflection = 0.15
+        tail.emissive = [1.9, 0.01, 0.02]
+      }
     }
     return m
   }
