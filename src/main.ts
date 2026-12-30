@@ -1,3 +1,4 @@
+import { coatingTypes, validCoating } from './lacquer.ts'
 import { Broadcast } from './broadcast.ts'
 import { bodyPaints, neons, finishFor, type Finish } from './finish.ts'
 import { showCards, showFinish, centerCard } from './garage.ts'
@@ -31,6 +32,7 @@ let fleet: Catalog,
   acc = 0,
   last = 0
 const finishes: Record<string, Finish> = {}
+const coatings: Record<string, number> = {}
 let opening = false
 let showOpening = !matchMedia('(prefers-reduced-motion)').matches
 let selection = 0
@@ -48,6 +50,7 @@ const save = () => {
       best,
       index,
       finishes,
+      coatings,
       showOpening,
       quality: view.quality,
       motion: view.motion,
@@ -69,6 +72,8 @@ try {
   index = data.index ?? 0
   for (const [id, value] of Object.entries<Finish>(data.finishes ?? {}))
     if (/^[a-z0-9]+$/.test(id)) finishes[id] = finishFor(value)
+  for (const [id, kind] of Object.entries(data.coatings ?? {}))
+    if (/^[a-z0-9]+$/.test(id)) coatings[id] = validCoating(kind)
   best = data.best ?? 0
   showOpening = data.showOpening ?? showOpening
   view.mode = data.mode === 1 || data.mode === 2 ? 1 : 0
@@ -341,6 +346,17 @@ function results(skip = false) {
     false,
   )
 }
+el('#coatTypes').innerHTML = coatingTypes
+  .map(
+    (name, id) => `<button data-action="coating" data-id="${id}">${name.toLocaleUpperCase('tr-TR')}</button>`,
+  )
+  .join('')
+function applyCoating() {
+  const kind = coatings[fleet.players[index].id] ?? 0
+  view.coating(kind)
+  for (const b of el('#coatTypes').querySelectorAll('button'))
+    b.setAttribute('aria-pressed', String(Number(b.dataset.id) === kind))
+}
 function customize(kind?: keyof Finish, id = 0) {
   const car = fleet.players[index]
   const styles = finishFor(finishes[car.id])
@@ -384,6 +400,7 @@ async function choose(n: number) {
   await view.select(car)
   if (turn !== selection || active !== 'garage') return
   customize()
+  applyCoating()
   view.garage()
   view.pose(0)
   go.disabled = false
@@ -406,6 +423,7 @@ async function boot() {
   await Promise.all([view.stage(), view.preloadFleet(fleet, progress)])
   progress(96, 'Garaj ışıkları')
   await view.select(fleet.players[index])
+  applyCoating()
   view.garage()
   view.pose(0)
   view.r.render(1 / 60)
@@ -490,6 +508,13 @@ async function action(a: string, id = 0) {
       return
     case 'garage':
       return garage()
+    case 'coating':
+      if (active === 'garage' && !go.disabled) {
+        coatings[fleet.players[index].id] = validCoating(id)
+        applyCoating()
+        save()
+      }
+      break
     case 'paint':
     case 'neon':
       if (active === 'garage' && !go.disabled) customize(a, id)

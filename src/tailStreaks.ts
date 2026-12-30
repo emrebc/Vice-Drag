@@ -1,160 +1,169 @@
 import type { Turn } from './route.ts'
 import { carPoint } from './carPose.ts'
+import { contours } from './tailContours.ts'
 import type { Particles } from 'raysynapse/particles'
 import type { Vector3Tuple } from 'raysynapse'
 import { clamp, damp, type Race } from './race.ts'
 
-// Coordinates of one or two lit elements on the right-hand housing, in
-// local metres. Do not start the ribbon at the pool of light on the road.
-type Socket = [number, number, number?]
-const sockets: Record<string, Socket[]> = {
-  r34: [
-    [0.623, 0.839],
-    [0.434, 0.815],
-  ],
-  r35: [
-    [0.696, 0.921],
-    [0.486, 0.905],
-  ],
-  supra: [
-    [0.495, 0.784],
-    [0.379, 0.784],
-  ],
-  m3gtr: [
-    [0.671, 0.747],
-    [0.501, 0.716],
-  ],
-  '350z': [
-    // The wraparound outer diode sits 315 mm forward of the inner one.
-    // Mesh ray hits plus 3 mm of clearance beyond the illuminated glass.
-    [0.686, 0.825, 1.6911],
-    [0.559, 0.74, 2.0063],
-  ],
-  mercedes: [
-    [0.73, 0.835],
-    [0.57, 0.784],
-  ],
-  bmw: [
-    [0.683, 0.781],
-    [0.513, 0.844],
-  ],
-  scirocco: [
-    [0.747, 0.859],
-    [0.611, 0.779],
-  ],
-  ferrari: [[0.762, 0.705]],
-  aventador: [
-    [0.762, 0.765],
-    [0.555, 0.781],
-  ],
-  porsche: [
-    [0.682, 0.792],
-    [0.506, 0.802],
-  ],
-  cheetah: [
-    [0.766, 0.626, 2.162],
-    [0.493, 0.626, 2.185],
-  ],
-  sultan: [
-    [0.699, 0.726],
-    [0.564, 0.726],
-  ],
-  hellcat: [
-    [0.697, 0.85, 2.328],
-    [0.268, 0.872, 2.393],
-  ],
-  juniper: [
-    [0.714, 0.989],
-    [0.522, 0.993],
-  ],
-}
-function origin(g: Race, lamp: Socket, side: number): Vector3Tuple {
-  const x = lamp[0] * side,
-    y = lamp[1]
-  if (lamp[2] === undefined) {
-    const depth = (g.car.lamps?.rear[2] ?? g.car.length * 0.48) + 0.045
-    return [g.x + x + depth * g.yaw, y + x * g.roll - depth * g.pitch, depth - x * g.yaw]
+// A trail is the swept shape of the running light. Stamp a diminishing
+// outline across its wake and stretch a softer copy along each guide.
+// Both batches use cuts so there is never a line across two separate LEDs.
+const echoes = [0, 0.128, 0.29, 0.48, 0.69]
+const steps = 4
+// Keep every anchor at the glass. Further back, omit a point only when
+// the straight chord between its neighbours stays within 2 mm in 3D.
+// The distance check in Z preserves the depth of wraparound guides.
+function outline(line: Vector3Tuple[]) {
+  const picks = [0]
+  for (let start = 0; start < line.length - 1;) {
+    let next = start + 1
+    for (let end = next + 1; end <= Math.min(start + 5, line.length - 1); end++) {
+      const a = line[start],
+        b = line[end]
+      const fits = line.slice(start + 1, end).every((p, j) => {
+        const t = (j + 1) / (end - start)
+        return Math.hypot(...p.map((x, axis) => x - a[axis] - (b[axis] - a[axis]) * t)) <= 2
+      })
+      if (!fits) break
+      next = end
+    }
+    picks.push(next)
+    start = next
   }
-  return carPoint(g, x, y, lamp[2])
+  return picks
 }
+const paths = Object.fromEntries(
+  Object.entries(contours).map(([id, lines]) => [
+    id,
+    lines.map((line) => ({
+      glass: line.map((_, i) => i),
+      echo: outline(line),
+    })),
+  ]),
+)
+const maxPoints = Math.max(...Object.values(contours).map((lines) => lines.flat().length))
+const edgeCapacity = Math.max(
+  ...Object.values(paths).map((lines) =>
+    lines.reduce((count, path) => count + path.glass.length + (echoes.length - 1) * path.echo.length, 0),
+  ),
+)
+type Sample = { distance: number; roots: Vector3Tuple[] }
 export async function tailStreaks(system: Particles) {
-  const strips = await Promise.all(
-    Array.from({ length: 8 }, (_, i) =>
-      system.trail({
-        capacity: 10,
-        lifetime: 0.2,
-        brightness: i % 2 ? 2.15 : 4.7,
-      }),
-    ),
-  )
+  const [edges, glow] = await Promise.all([
+    system.trail({ capacity: edgeCapacity, lifetime: 0.2, brightness: 3.1 }),
+    system.trail({ capacity: maxPoints * (steps + 1), lifetime: 0.2, brightness: 2.2 }),
+  ])
   let power = 0
-  const history: { distance: number; roots: Vector3Tuple[] }[] = []
+  let id = ''
+  const history: Sample[] = []
   function clear() {
     power = 0
     history.length = 0
-    for (const line of strips) {
-      line.clear()
-      line.visible = false
-    }
+    edges.clear()
+    glow.clear()
+    edges.visible = glow.visible = false
   }
   clear()
   return {
     clear,
     get segments() {
-      return strips.reduce((n, l) => n + (l.visible ? l.drawn : 0), 0)
+      return edges.visible ? edges.drawn + glow.drawn : 0
     },
     frame(g: Race, dt: number, enabled: boolean, rotate: Turn = (p) => [...p]) {
-      if (!enabled || !g.boosting || dt > 0.11 || g.shake > 0.4) {
-        if (power || history.length) clear()
+      const lines = contours[g.car.id]
+      if (!enabled || !g.boosting || !lines || dt > 0.11 || g.shake > 0.4) {
+        if (history.length) clear()
         return
       }
-      const speed = clamp((g.speed - 24) / 36, 0, 1)
+      if (id !== g.car.id || (history.length && g.travel < history[0].distance)) {
+        clear()
+        id = g.car.id
+      }
       power = damp(power, 1, 14, dt)
-      const lamps = sockets[g.car.id] ?? [[g.car.width * 0.34, 0.75]]
-      const reach = 0.18 + power * (1.92 + speed * 0.37)
-      // Previous light positions expressed relative to today's road origin.
-      // Interpolate by distance, so high and low frame rates agree on length.
-      const roots: Vector3Tuple[] = []
-      for (const side of [-1, 1]) for (const lamp of lamps) roots.push(origin(g, lamp, side))
-      history.unshift({ distance: g.travel, roots })
-      if (history.length > 16) history.pop()
-      for (let i = 0; i < strips.length; i++) {
-        const l = strips[i],
-          inner = i % 4 > 1,
-          halo = i % 2 === 1
-        const lamp = lamps[+inner]
-        l.clear()
-        l.visible = !!lamp
-        if (!lamp) continue
-        const socket = (i < 4 ? 0 : lamps.length) + Number(inner)
-        const opacity = power * (inner ? 0.59 : 1) * (halo ? 0.39 : 0.85)
-        for (let j = 8; j >= 0; j--) {
-          const u = j / 8,
-            z = reach * u * (inner ? 0.83 : 1)
-          let k = 0
-          while (k < history.length - 1 && history[k + 1].distance > g.travel - z) k++
-          const near = history[k],
-            far = history[k + 1] ?? near
-          const share = clamp(
-            (near.distance - g.travel + z) / Math.max(0.001, near.distance - far.distance),
-            0,
-            1,
-          )
-          const a = near.roots[socket],
-            b = far.roots[socket]
-          const pos: Vector3Tuple = [
-            a[0] + share * (b[0] - a[0]),
-            a[1] + share * (b[1] - a[1]),
-            a[2] + share * (b[2] - a[2]) + z,
-          ]
-          // A narrower attachment for the 350Z's small, exposed diodes.
-          // Let the bloom widen behind the lens without spilling onto the fender.
-          const spread = lamp[2] === undefined ? 1 : 0.32 + 0.68 * Math.min(1, u * 4)
-          const width = spread * (halo ? 0.185 : 0.034) * (inner ? 0.79 : 1) * (1 - 0.68 * u)
-          l.push(rotate(pos), {
-            width,
-            color: [1, 0.008 + 0.012 * (1 - u), 0.033 + 0.052 * u, opacity * (1 - u) ** 1.4],
-          })
+      const speed = clamp((g.speed - 24) / 36, 0, 1)
+      const reach = 0.16 + power * (1.89 + 0.34 * speed)
+      const sample = history.length >= 16 ? history.pop()! : { distance: 0, roots: [] }
+      sample.distance = g.travel
+      let n = 0
+      for (const line of lines)
+        for (const [x, y, z] of line) sample.roots[n++] = carPoint(g, x * 0.001, y * 0.001, z * 0.001)
+      history.unshift(sample)
+      edges.clear()
+      glow.clear()
+      edges.visible = glow.visible = true
+      // Sample by metres travelled instead of frame count, before applying
+      // the current road heading and grade. The first sample is on the lens.
+      function plane(u: number) {
+        const depth = reach * u
+        const at = g.travel - depth
+        let k = 0
+        while (k + 1 < history.length && history[k + 1].distance > at) k++
+        const a = history[k],
+          b = history[k + 1] ?? a
+        const mix = clamp((a.distance - at) / Math.max(0.001, a.distance - b.distance), 0, 1)
+        return (i: number) => {
+          const x = a.roots[i],
+            y = b.roots[i]
+          return rotate([
+            x[0] + (y[0] - x[0]) * mix,
+            x[1] + (y[1] - x[1]) * mix,
+            x[2] + (y[2] - x[2]) * mix + depth,
+          ])
+        }
+      }
+      const strip = id === 'porsche' || id === 'juniper'
+      const ring = id === 'cheetah' || id === 'r34' || id === 'r35' || id === 'ferrari' || id === 'supra'
+      const fade = power * (ring ? 1 : 0.72)
+      // Thin, continuous LED bars light the sides of the wake more than
+      // the middle. Keep the badge and the licence plate legible.
+      const weight = (x: number) => (strip ? 0.24 + 0.76 * clamp((Math.abs(x) - 305) / 300, 0, 1) : 1)
+      for (const u of echoes) {
+        const position = plane(u)
+        let i = 0
+        for (let l = 0; l < lines.length; l++) {
+          const line = lines[l]
+          const path = paths[id][l]
+          for (const j of u === 0 ? path.glass : path.echo) {
+            edges.push(position(i + j), {
+              cut: j === 0,
+              width: (ring ? 0.021 : 0.016) * (1 - 0.46 * u),
+              color: [
+                1,
+                0.011,
+                0.034,
+                fade *
+                  weight(line[j][0]) *
+                  (1 - u) ** 2 *
+                  (u === 0 ? 0.43 : ring ? 0.48 : strip ? 0.33 : 0.46),
+              ],
+            })
+          }
+          i += line.length
+        }
+      }
+      const planes = Array.from({ length: steps + 1 }, (_, i) => plane(i / steps))
+      let i = 0
+      for (const line of lines) {
+        const end = line.length - 1
+        for (let k = 0; k <= end; k++, i++) {
+          // Closed guides repeat their first vertex. Sweep it only once.
+          if (k === end && line[k].every((v, j) => v === line[0][j])) continue
+          const prev = line[Math.max(k - 1, 0)],
+            next = line[Math.min(k + 1, end)]
+          const dx = next[0] - prev[0],
+            dy = next[1] - prev[1]
+          const flank = Math.abs(dy) / Math.max(1, Math.hypot(dx, dy))
+          const cap = !ring && (k === 0 || k === end)
+          const rim = cap ? (strip ? 0.48 : 0.24) : flank ** 5 * (ring ? 0.105 : 0.091)
+          const gain = weight(line[k][0]) * ((ring ? 0.041 : strip ? 0.066 : 0.052) + rim)
+          for (let j = 0; j <= steps; j++) {
+            const u = j / steps
+            glow.push(planes[j](i), {
+              cut: j === 0,
+              width: (ring ? 0.038 : 0.057) * (1 - 0.52 * u),
+              color: [1, 0.005, 0.038 + 0.046 * u, fade * (1 - u) ** 1.52 * gain],
+            })
+          }
         }
       }
     },

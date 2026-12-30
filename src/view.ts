@@ -1,3 +1,4 @@
+import { carMaterials, reflectedPool, validCoating } from './lacquer.ts'
 import { fixture } from './underglow.ts'
 import { linearRgb } from './finish.ts'
 import { trackingShot } from './opening.ts'
@@ -67,6 +68,22 @@ export class View {
   private stripes: Light[] = []
   private head: Light[] = []
   private tail: Light[] = []
+  private pools: Light[] = []
+  private roadsideOn = false
+  // Replace the moving studio fill on the player layer only.
+  private roadsideLighting(enabled: boolean) {
+    if (enabled === this.roadsideOn) return
+    this.roadsideOn = enabled
+    for (const light of this.stripes) light.layers = enabled ? 5 : 7
+    if (!enabled) for (const light of this.pools) light.intensity = [0, 0, 0]
+  }
+  private surface!: ReturnType<typeof carMaterials>
+  private coatCode = 0
+  coating(kind: number) {
+    this.coatCode = validCoating(kind)
+    this.surface(this.coatCode)
+    this.r.resetHistory()
+  }
   private preset = 0
   private walls: SceneObject[] = []
   private rails: SceneObject[] = []
@@ -98,7 +115,6 @@ export class View {
     const power = x * x * (3 - 2 * x)
     if (power === this.braking) return
     this.braking = power
-    this.driver.parameters = [power, 0, 0, 0]
     for (const [key, [r, g, b]] of this.emit) {
       this.driver.model.material(key).emissive = [r * (1 + 1.23 * power), g, b]
     }
@@ -318,6 +334,8 @@ export class View {
     this.selected = car
     this.factory = [...model.material('paint').base]
     this.driver = this.r.spawn(model, { layers: 2 })
+    this.surface = carMaterials(model, car.id)
+    this.coating(0)
     this.animate = drivetrain(this.driver, car)
     this.contact.scale.set(car.width / 1.82, 1, car.length / 4.61)
     this.emit.clear()
@@ -359,6 +377,9 @@ export class View {
       this.r.addLight({ position: [-4, 2, 1], intensity: [8.5, 0.26, 2.8], range: 6, radius: 1 }),
       this.r.addLight({ position: [4, 2, -1], intensity: [0.18, 5.6, 9.3], range: 6, radius: 1 }),
     ]
+    this.pools = [0, 1].map(() =>
+      this.r.addLight({ intensity: [0, 0, 0], layers: 2, radius: 2.1, range: 24 }),
+    )
     // Two rear lamps and one headlight spill for each of the closest eight cars.
     this.chase = Array.from({ length: 24 }, (_, i) =>
       i % 3 === 2
@@ -604,6 +625,7 @@ export class View {
       if (this.quality === 'high' && this.roadBudget < 3550000) this.resize()
     }
     this.fx?.garage()
+    this.roadsideLighting(false)
     this.stripes[0].position = [-4, 2, 1]
     this.stripes[1].position = [4, 2, -1]
     this.street(74, true)
@@ -632,6 +654,7 @@ export class View {
     c.fov = Math.max(0.615, 2 * Math.atan((wide > 0.95 ? 0.544 : 0.411) / wide))
     c.target = [-bias * Math.cos(a), wide < 0.95 ? 0.6 : 0.8, bias * Math.sin(a)]
     this.brakeLights(0)
+    this.driver.parameters = [0, -1, this.coatCode, 0]
     if (this.selected) this.vehicleLights(this.selected)
     this.animate?.()
     this.driver.position = [0, 0, 0]
@@ -664,6 +687,16 @@ export class View {
       car.rotation.set([c * x + s * z, c * y + s * w, c * z - s * x, c * w - s * y])
     }
     this.brakeLights(g.brake)
+    car.parameters = [this.braking, d % circuit, this.coatCode, sector(d - 36)]
+    this.roadsideLighting(true)
+    for (const i of [0, 1] as const) {
+      const light = this.pools[i]
+      const pool = reflectedPool(d, i)
+      light.intensity = pool.intensity
+      if (!pool.intensity[0]) continue
+      const at = this.route.world(pool.delta, 12.6 * pool.side)
+      light.position = [at.x, 4.1 + this.route.surface(pool.delta).y, at.z]
+    }
     this.animate?.(g, this.route(2.7).yaw)
     car.visible = true
     this.contact.position = rotate([g.x, 0, 0])

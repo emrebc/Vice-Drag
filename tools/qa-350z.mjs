@@ -34,12 +34,14 @@ try {
     await v.select(g.car)
     await v.road(g, () => {})
     v.speedBlur = false
+    const { contours } = await import('/src/tailContours.ts')
     const { Trail } = await import('/engine/particles.js')
+    const count = contours['350z'].flat().length
+    const points = []
     const push = Trail.prototype.push
-    const roots = new Map()
+    // The leading outline is drawn first. Ignore longitudinal rays and exhausts.
     Trail.prototype.push = function (point, opts) {
-      // Only the red lamp ribbons belong to this projection test.
-      if (opts.color[0] > opts.color[2]) roots.set(this, point)
+      if (points.length < count && opts.color[0] > opts.color[2]) points.push(point)
       return push.call(this, point, opts)
     }
     const fx = v.fx.ribbons
@@ -67,6 +69,7 @@ try {
           pitch: 0.018,
         })
         for (const [i, a] of g.rivals.entries()) a.z = 75 + i * 7
+        points.length = 0
         v.play(g, 1 / 60)
         if (name === 'close') {
           const c = v.r.camera
@@ -80,7 +83,7 @@ try {
       return {
         name,
         draws: v.r.stats.scene.draws,
-        points: on ? [...roots.values()].filter((_, i) => !(i % 2)).map((x) => v.r.project(x)) : [],
+        points: on ? points.map((point) => v.r.project(point)) : [],
       }
     }
   }, process.env.PACKED === '1')
@@ -116,7 +119,7 @@ try {
   assert.deepEqual(errors, [])
   if (round !== 'before')
     for (const row of rows) {
-      assert.equal(row.points.length, 4)
+      assert.ok(row.points.length >= 40)
       assert.ok(
         row.distances.every((x) => x < 2),
         JSON.stringify(row),
