@@ -442,7 +442,8 @@ async function start() {
   const since = performance.now()
   game = new Race(tune(fleet.players[index]), fleet.traffic, crypto.getRandomValues(new Uint32Array(1))[0])
   game.rollingStart()
-  game.onEvent = (e, n, s) => {
+  game.onEvent = (e, n, s, passed) => {
+    if (passed) sound.pass(s, passed.minGap, game.speed - passed.speed)
     sound.effect(e, n, s)
     view.fx?.event(game, e, s, n, view.route.tangent)
     notice(e, n)

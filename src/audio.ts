@@ -1,6 +1,6 @@
 import type { Sounds, Voice, Ear, Loop, Input, groups } from 'raysynapse/sound'
 import type { Race, Car, EventKind, Rival } from './race.ts'
-import type { routeAt } from './route.ts'
+import { sector, type routeAt } from './route.ts'
 import { Radio } from './radio'
 import { runtime } from './runtime'
 
@@ -50,12 +50,27 @@ const keys: Record<string, [number, number]> = {
   sultan: [0.4, 0.75],
   juniper: [0.41, 0.85],
 }
+// Indexed by route sector. The city bed stays separate from moving traffic.
+const streets = [
+  { bed: 0.072, wind: 1, echo: 0.12 },
+  { bed: 0.044, wind: 1.08, echo: 0.06 },
+  { bed: 0.11, wind: 0.84, echo: 0.26 },
+  { bed: 0.066, wind: 1, echo: 0.17 },
+  { bed: 0.034, wind: 1.04, echo: 0.05 },
+  { bed: 0.012, wind: 1.22, echo: 0.015 },
+  { bed: 0.05, wind: 1.08, echo: 0.08 },
+]
+
 export class Sound {
   readonly radio = new Radio()
   private bus?: Sounds
   private groups!: typeof groups
   private motor: Voice | null = null
   private wind: Voice | null = null
+  private city: Voice | null = null
+  private mechanics: Voice | null = null
+  private area = -1
+  private shiftPitch = 1
   private jet: Voice | null = null
   private pop = 0
   private streams = new Map<Rival, Voice>()
@@ -102,19 +117,22 @@ export class Sound {
         'ping',
         pcm(0.26, (t) => Math.sin(tau * t * (765 + 850 * t)) * Math.exp(-t * 16)),
       ),
+      ...['airflow', 'traffic', 'city', 'wake'].map((k) => bus.load(k, './sfx/' + k + '.wav')),
+      // Transmission whine at a fixed reference speed, tuned to the crank at runtime.
       bus.load(
-        'air',
-        pcm(1.5, () => noise()),
-      ),
-      bus.load(
-        'tyres',
-        pcm(1, (t) => 0.75 * noise()),
+        'mesh',
+        pcm(
+          1,
+          (t) =>
+            0.22 * Math.sin(tau * 720 * t) + 0.08 * Math.sin(tau * 1440 * t) + 0.04 * Math.sin(tau * 660 * t),
+        ),
       ),
       bus.load(
         'hit',
         pcm(0.72, (t) => (noise() * 3 + Math.sin(tau * t * (116 - 140 * t))) * Math.exp(-8 * t)),
       ),
     ])
+    bus.limit('wake', { copies: 2 })
     void this.radio.init(bus, this.groups.all)
     this.ready = true
     this.apply()
@@ -179,7 +197,8 @@ export class Sound {
     if (pauseRadio) this.radio.pause()
     if (!this.bus) return
     this.bus.stop(this.groups.effects, fade)
-    this.motor = this.wind = this.jet = null
+    this.motor = this.wind = this.city = this.mechanics = this.jet = null
+    this.area = -1
     this.streams.clear()
   }
   start(car: Car) {
@@ -279,7 +298,10 @@ export class Sound {
       })
     }
     this.motor = b.drive(loops, base / car.limit, { volume: 0.26, fade: 0.06 })
-    this.wind = b.play('air', { volume: 0, loop: true, treble: 1440 })
+    this.wind = b.play('airflow', { volume: 0, loop: true })
+    this.city = b.play('city', { volume: 0, loop: true })
+    this.shiftPitch = 1.36 - car.rumble * 0.32 + car.formant / 10000
+    if (car.cylinders) this.mechanics = b.play('mesh', { volume: 0, loop: true })
   }
   frame(dt: number) {
     // The worklet acknowledges stop on a later audio quantum. Wait for
@@ -319,12 +341,28 @@ export class Sound {
       boxer ? 950 + g * 6350 + rev * 2750 : 1450 + r.car.formant + g * 5100 + rev * 2400,
       0.065,
     )
-    b.volume(this.wind, 0.012 + 0.31 * v * v + Math.abs(r.roll) * 2.3, 0.075)
+    const area = sector(r.travel)
+    const street = streets[area]
+    if (area !== this.area) {
+      this.area = area
+      b.rooms([], { volume: street.echo, seconds: 0.22 + street.echo * 2, size: 19, treble: 4300 })
+      b.volume(this.city, street.bed, 0.48)
+    }
+    if (this.mechanics) {
+      b.pitch(this.mechanics, 0.28 + r.rpm / 6500, 0.04)
+      b.volume(this.mechanics, rev * (0.014 + 0.029 * g + 0.02 * r.shiftPhase), 0.035)
+    }
+    const pressure = v * v * street.wind + Math.min(0.22, Math.abs(r.roll) * 5)
+    b.volume(this.wind, Math.min(0.42, pressure * 0.29 + (r.boosting ? 0.085 : 0)), 0.14)
+    b.pitch(this.wind, 0.74 + v * 0.42 + (r.boosting ? 0.1 : 0), 0.12)
+    b.treble(this.wind, 1700 + 5100 * v, 0.12)
     if (r.boosting && !this.jet)
       this.jet = b.play('nitrous', { loop: true, fade: 0.11, volume: 0.27, pitch: 0.85 })
     if (this.jet) {
-      if (r.boosting) b.pitch(this.jet, 0.85 + v * 0.32, 0.05)
-      else {
+      if (r.boosting) {
+        b.pitch(this.jet, 0.85 + v * 0.32, 0.05)
+        b.volume(this.jet, 0.16 + 0.12 * v, 0.08)
+      } else {
         b.stop(this.jet, 0.14)
         this.jet = null
       }
@@ -339,20 +377,35 @@ export class Sound {
         continue
       }
       const p = route?.world(a.z, a.x)
-      const at: [number, number, number] = [p?.x ?? a.x, 0.64, p?.z ?? -a.z]
-      if (old) b.move(old, at)
-      else {
-        const voice = b.play('tyres', {
+      const at: [number, number, number] = [p?.x ?? a.x, 0.64 + (route?.surface(a.z).y ?? 0), p?.z ?? -a.z]
+      const pitch = 0.61 + (a.model % 5) * 0.065 + a.speed * 0.009
+      if (old) {
+        b.move(old, at)
+        b.pitch(old, pitch, 0.12)
+      } else {
+        const voice = b.play('traffic', {
           at,
           loop: true,
           fade: 0.1,
-          volume: 0.34,
-          pitch: 0.8 + a.model * 0.111,
+          volume: 0.29,
+          pitch,
+          from: (a.model * 0.43 + Math.abs(a.x)) % 5,
           space: { doppler: 1, reach: 34, close: 3.1 },
         })
         if (voice) this.streams.set(a, voice)
       }
     }
+  }
+  pass(side: number, gap: number, relativeSpeed: number) {
+    const speed = Math.min(1, Math.max(0, (relativeSpeed - 4) / 54))
+    const proximity = 1 - Math.min(1, Math.max(0, gap / 3.2))
+    if (!speed || !proximity) return
+    this.bus?.play('wake', {
+      pan: side * 0.78,
+      volume: (0.13 + 0.46 * speed) * proximity,
+      pitch: 0.78 + speed * 0.43,
+      treble: 2800 + 6500 * proximity,
+    })
   }
   tone(freq = 490, _end = 825, _seconds = 0.13, volume = 0.108) {
     if (this.ready) this.bus?.play('tone', { pitch: freq / 520, volume })
@@ -374,7 +427,7 @@ export class Sound {
       this.bus.play('hit', { pan: side * 0.61, volume: ev === 'wall' ? 0.57 : 0.86 })
     else if (ev === 'shift' && this.current === 'm3gtr')
       this.bus.play('p60Shift', { volume: 0.29, pitch: 0.95 + n * 0.014 })
-    else if (ev === 'shift') this.bus.play('gear', { volume: 0.33, pitch: 1.41 + n * 0.04 })
+    else if (ev === 'shift') this.bus.play('gear', { volume: 0.33, pitch: this.shiftPitch + n * 0.035 })
     else if (ev !== 'rush')
       this.bus.play('ping', { pan: side * 0.26, pitch: 0.92 + Math.min(n, 1300) / 3400, volume: 0.19 })
   }

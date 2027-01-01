@@ -189,7 +189,7 @@ export class Race {
   private steerAnchor = 0
   private manoeuvre = 0
   contact?: (a: Rival) => boolean
-  onEvent: (kind: EventKind, amount: number, pan: number) => void = () => {}
+  onEvent: (kind: EventKind, amount: number, pan: number, passed?: Rival) => void = () => {}
   constructor(car: Car, cars: ModelInfo[], seed = 78631) {
     this.car = car
     this.cars = cars
@@ -322,7 +322,7 @@ export class Race {
     const swap = this.lastSide !== 0 && a.side !== this.lastSide && this.remaining > 0
     a.scored = true
     if (!cut || this.shield > 0 || this.manoeuvre <= 0 || Math.abs(this.x) > 9.5) {
-      if (a.minGap < 3.2) this.onEvent('rush', 0, a.side)
+      if (a.minGap < 3.2) this.onEvent('rush', 0, a.side, a)
       return
     }
     this.combo = Math.min(8, this.combo + 1)
@@ -334,7 +334,7 @@ export class Race {
     this.cuts++
     this.lastSide = a.side
     this.boost = Math.min(100, this.boost + (swap ? 19 : 12))
-    this.onEvent(swap ? 'weave' : bonus ? 'close' : 'pass', amount, a.side)
+    this.onEvent(swap ? 'weave' : bonus ? 'close' : 'pass', amount, a.side, a)
     this.previousX = this.x
   }
   tick(u: Input, dt = step) {
